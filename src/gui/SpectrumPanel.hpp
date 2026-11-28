@@ -34,7 +34,7 @@ private:
 
 	// When the selection changed outside this panel (e.g. a table row), switch to the selected AP's band. Returns
 	// true when the selected AP should be scrolled into view.
-	bool FollowSelection(const std::vector<wifi::Network>& networks, const std::string& selectedBssid);
+	[[nodiscard]] bool FollowSelection(const std::vector<wifi::Network>& networks, const std::string& selectedBssid);
 
 	// The APs that sit on the plan's axis, strongest first
 	[[nodiscard]] static std::vector<BandAp> CollectBandAps(

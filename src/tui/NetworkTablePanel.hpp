@@ -20,13 +20,13 @@ enum class ColumnType
 	Quality
 };
 
-class NetworkTablePanel : public IPanel
+class NetworkTablePanel final : public IPanel
 {
 public:
 	[[nodiscard]] ftxui::Element
 	Render(const std::vector<wifi::Network>& networks, int allocatedHeight) override;
 	[[nodiscard]] std::string GetTitle() const override { return "Networks"; }
-	bool HandleEvent(ftxui::Event event) override;
+	[[nodiscard]] bool HandleEvent(ftxui::Event event) override;
 
 private:
 	// Index of the currently highlighted row in the network table

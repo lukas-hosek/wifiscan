@@ -44,7 +44,7 @@ private:
 	[[nodiscard]] std::vector<wifi::Network> SortedNetworks(const std::vector<wifi::Network>& networks) const;
 
 	// Up/Down move the selection through the sorted rows. Returns true when it changed.
-	static bool HandleKeyboard(const std::vector<wifi::Network>& sorted, std::string& selectedBssid);
+	[[nodiscard]] static bool HandleKeyboard(const std::vector<wifi::Network>& sorted, std::string& selectedBssid);
 
 	// Sortable headers are buttons: clicking the active column flips the direction, another column starts with
 	// its natural direction.

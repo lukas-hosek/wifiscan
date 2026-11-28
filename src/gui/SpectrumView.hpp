@@ -11,7 +11,7 @@ namespace gui
 // Spectrum mode: each AP is a translucent hump over the channels it occupies, its plateau at the AP's signal
 // strength, labelled "SSID dBm". Labels are placed so they never overlap; one pushed away from its peak gets a
 // leader line back down to it. Clicking a label focuses that AP and fades the others.
-class SpectrumView : public IChannelView
+class SpectrumView final : public IChannelView
 {
 public:
 	void RenderGutter(float plotHeight) override;

@@ -26,7 +26,7 @@ public:
 
 private:
 	// Assembles the full element tree from all panels plus the status bar
-	ftxui::Element Render();
+	[[nodiscard]] ftxui::Element Render();
 
 	// Background thread body: reads the kernel's cached BSS table, posts it to
 	// the UI, then triggers a fresh scan (blocking until the kernel signals

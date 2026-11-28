@@ -10,7 +10,7 @@ class App
 {
 public:
 	explicit App(wifi::IScanner& scanner);
-	int Run();
+	[[nodiscard]] int Run();
 private:
 	wifi::IScanner& _scanner;
 };

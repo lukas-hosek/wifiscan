@@ -6,7 +6,7 @@
 namespace tui
 {
 
-class SpectrumPanel : public IPanel
+class SpectrumPanel final : public IPanel
 {
 public:
 	[[nodiscard]] ftxui::Element Render(const std::vector<wifi::Network>& networks, int allocatedHeight) override;

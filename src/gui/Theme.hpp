@@ -48,16 +48,16 @@ enum class UiColor
 	EmptySlot,
 };
 
-ImU32 Color(UiColor element);
+[[nodiscard]] ImU32 Color(UiColor element);
 
 // Returns a color scaled by signal strength, using the same thresholds as tui::theme::SignalColor: >= -60 dBm
 // strong, >= -70 good, >= -80 medium, else weak.
-ImU32 SignalColor(int signalDbm);
+[[nodiscard]] ImU32 SignalColor(int signalDbm);
 
 // SignalColor for text: identical except that weak uses the lighter SignalWeakText.
-ImU32 SignalTextColor(int signalDbm);
+[[nodiscard]] ImU32 SignalTextColor(int signalDbm);
 
 // The color with its alpha multiplied by alphaScale (0..1)
-ImU32 WithAlpha(ImU32 color, float alphaScale);
+[[nodiscard]] ImU32 WithAlpha(ImU32 color, float alphaScale);
 
 } // namespace gui::theme

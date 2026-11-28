@@ -112,16 +112,16 @@ struct Network
 	[[nodiscard]] std::string_view DisplaySsid() const noexcept;
 };
 
-int FreqToChannel(uint32_t frequencyMhz) noexcept;
+[[nodiscard]] int FreqToChannel(uint32_t frequencyMhz) noexcept;
 // Centre frequency of a channel of the band in MHz; 0 for Band::Unknown
-uint32_t ChannelToFreq(int channel, Band band) noexcept;
-Band FreqToBand(uint32_t frequencyMhz) noexcept;
-std::string BandLabel(Band band);
+[[nodiscard]] uint32_t ChannelToFreq(int channel, Band band) noexcept;
+[[nodiscard]] Band FreqToBand(uint32_t frequencyMhz) noexcept;
+[[nodiscard]] std::string BandLabel(Band band);
 
 // Short label for the table column (e.g. "ax", "ac", "n", "-").
-std::string StandardLabel(WifiStandard standard);
+[[nodiscard]] std::string StandardLabel(WifiStandard standard);
 
 // Short label for the security column (e.g. "WPA3", "WPA2", "WPA2/3", "Open").
-std::string SecurityLabel(Security security);
+[[nodiscard]] std::string SecurityLabel(Security security);
 
 } // namespace wifi

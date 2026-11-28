@@ -12,7 +12,7 @@ namespace gui
 // Signal is shown by the bar color and the dBm number rather than by height. A strip under each bar marks the
 // primary 20 MHz channel, and a congestion row above the lanes counts the APs on every channel. The channel and
 // congestion rows stay pinned while the lanes scroll vertically.
-class LanesView : public IChannelView
+class LanesView final : public IChannelView
 {
 public:
 	void RenderGutter(float plotHeight) override;

@@ -24,7 +24,7 @@ public:
 
 	// Called by App for every keyboard event before the default handler.
 	// Returns true if the event was consumed and should not propagate further.
-	virtual bool HandleEvent(ftxui::Event event)
+	[[nodiscard]] virtual bool HandleEvent(ftxui::Event event)
 	{
 		(void)event;
 		return false;

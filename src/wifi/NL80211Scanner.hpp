@@ -13,12 +13,12 @@ struct nlmsgerr;
 namespace wifi
 {
 
-class ScanError : public std::runtime_error
+class ScanError final : public std::runtime_error
 {
 	using std::runtime_error::runtime_error;
 };
 
-class NL80211Scanner : public IScanner
+class NL80211Scanner final : public IScanner
 {
 public:
 	// Auto-detects the first wireless interface via /sys/class/net/*/wireless
@@ -44,11 +44,11 @@ private:
 	// Parses one BSS netlink message and appends the decoded Network to
 	// _pendingScanResults. Called by the static trampoline
 	// NlBssMessageCallback.
-	int ProcessBssMessage(nl_msg* message);
+	[[nodiscard]] int ProcessBssMessage(nl_msg* message);
 
 	// Parses multicast scan-event messages; sets _scanDone or _scanAborted.
 	// Called by the static trampoline NlScanEventCallback.
-	int ProcessScanEvent(nl_msg* message);
+	[[nodiscard]] int ProcessScanEvent(nl_msg* message);
 
 	// Stores the error description from a failed netlink operation into
 	// _lastError. Called by the static trampoline NlErrorCallback.
@@ -57,12 +57,12 @@ private:
 	// Static trampolines required by the libnl C API (void* is always this
 	// instance). Each one casts to NL80211Scanner* and forwards to the typed
 	// instance method above.
-	static int NlBssMessageCallback(nl_msg* message, void* scannerInstance);
-	static int NlDumpFinishedCallback(nl_msg* message, void* scannerInstance);
-	static int NlErrorCallback(sockaddr_nl* sourceAddress, nlmsgerr* error, void* scannerInstance);
-	static int NlTriggerAckCallback(nl_msg* message, void* scannerInstance);
-	static int NlTriggerErrorCallback(sockaddr_nl* sourceAddress, nlmsgerr* error, void* scannerInstance);
-	static int NlScanEventCallback(nl_msg* message, void* scannerInstance);
+	[[nodiscard]] static int NlBssMessageCallback(nl_msg* message, void* scannerInstance);
+	[[nodiscard]] static int NlDumpFinishedCallback(nl_msg* message, void* scannerInstance);
+	[[nodiscard]] static int NlErrorCallback(sockaddr_nl* sourceAddress, nlmsgerr* error, void* scannerInstance);
+	[[nodiscard]] static int NlTriggerAckCallback(nl_msg* message, void* scannerInstance);
+	[[nodiscard]] static int NlTriggerErrorCallback(sockaddr_nl* sourceAddress, nlmsgerr* error, void* scannerInstance);
+	[[nodiscard]] static int NlScanEventCallback(nl_msg* message, void* scannerInstance);
 
 	// Wireless interface name (e.g. "wlp3s0")
 	std::string _iface;
@@ -93,6 +93,6 @@ private:
 
 // Enumerates wireless interface names by checking
 // /sys/class/net/<name>/wireless
-std::vector<std::string> FindWirelessInterfaces();
+[[nodiscard]] std::vector<std::string> FindWirelessInterfaces();
 
 } // namespace wifi

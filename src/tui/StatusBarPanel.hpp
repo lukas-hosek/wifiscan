@@ -8,7 +8,7 @@
 namespace tui
 {
 
-class StatusBarPanel : public IPanel
+class StatusBarPanel final : public IPanel
 {
 public:
 	// scanner must outlive this panel

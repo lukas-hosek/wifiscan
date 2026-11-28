@@ -20,7 +20,7 @@ namespace gui
 // Returns true when a display environment variable ($WAYLAND_DISPLAY or
 // $DISPLAY) is set and non-empty. Used to auto-select the GUI when no UI flag
 // was given.
-bool IsGuiSupported();
+[[nodiscard]] bool IsGuiSupported();
 
 // Graphical front-end (wifiscan --gui). Mirrors tui::App: owns the background
 // scan thread + shared state and runs the render loop on the main thread. Uses
