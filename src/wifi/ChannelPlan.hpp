@@ -41,6 +41,9 @@ public:
 	// grid. nullopt when the anchor isn't listed.
 	[[nodiscard]] std::optional<float> SlotPositionOf(uint32_t frequencyMhz, int anchorChannel) const;
 
+	// How many slots a channel's occupied spectrum can reach before the first or after the last listed slot.
+	[[nodiscard]] float EdgeOverhangSlots() const noexcept;
+
 private:
 	Band _band;
 	std::span<const int> _channels;

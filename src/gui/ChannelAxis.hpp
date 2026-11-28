@@ -29,16 +29,19 @@ struct BandAp
 };
 
 // Horizontal geometry of the active band's channel axis, shared by every chart view. X values are in px relative
-// to the plot's content origin (left edge of the first slot).
+// to the plot's content origin. An empty margin of padSlots precedes the first slot and follows the last one, so
+// spans reaching past the band's edge channels (2.4 GHz channels 1 and 13/14) are drawn whole.
 struct ChannelAxis
 {
 	std::span<const int> channels;
 	float slotWidth;
+	float padSlots;
+	// Whole content width, margins included
 	float plotWidth;
 	// Primary channels of the APs on the band; their tick labels are highlighted
 	std::unordered_set<int> primaryChannels;
 
-	[[nodiscard]] float SlotX(float slot) const { return slot * slotWidth; }
+	[[nodiscard]] float SlotX(float slot) const { return (slot + padSlots) * slotWidth; }
 
 	// The AP's occupied range clipped to the plot. Empty (left >= right) when it lies entirely off the axis.
 	[[nodiscard]] float ClippedLeft(const SlotSpan& span) const;

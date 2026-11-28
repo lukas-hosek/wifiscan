@@ -151,10 +151,11 @@ void SpectrumPanel::Render(const std::vector<wifi::Network>& networks, std::stri
 		plotHeight = std::max(1.0f, ImGui::GetContentRegionAvail().y);
 
 		std::span<const int> channels = plan.Channels();
-		int channelCount = std::max(1, static_cast<int>(channels.size()));
-		float slotWidth = std::max(kMinSlotWidth * scale, ImGui::GetContentRegionAvail().x / channelCount);
+		float padSlots = plan.EdgeOverhangSlots();
+		float totalSlots = static_cast<float>(std::max<size_t>(1, channels.size())) + 2.0f * padSlots;
+		float slotWidth = std::max(kMinSlotWidth * scale, ImGui::GetContentRegionAvail().x / totalSlots);
 
-		ChannelAxis axis{channels, slotWidth, slotWidth * static_cast<float>(channelCount), {}};
+		ChannelAxis axis{channels, slotWidth, padSlots, slotWidth * totalSlots, {}};
 		for (const BandAp& ap : aps)
 			axis.primaryChannels.insert(ap.network->_channel);
 

@@ -81,8 +81,10 @@ void LanesView::RenderPlot(const ChannelAxis& axis, std::span<const BandAp> aps,
 	int laneCount = 0;
 	std::vector<PlacedBar> bars = PackLanes(axis, aps, laneCount);
 
-	// Slot dividers behind the bars, over the visible lane area
-	for (size_t slot = 1; slot < axis.channels.size(); ++slot)
+	// Slot dividers behind the bars, over the visible lane area. With edge margins the outer slot edges get one too.
+	size_t firstDivider = axis.padSlots > 0.0f ? 0 : 1;
+	size_t lastDivider = axis.padSlots > 0.0f ? axis.channels.size() : axis.channels.size() - 1;
+	for (size_t slot = firstDivider; slot <= lastDivider && !axis.channels.empty(); ++slot)
 	{
 		float x = origin.x + axis.SlotX(static_cast<float>(slot));
 		draw->AddLine(ImVec2(x, windowPos.y + pinnedHeight), ImVec2(x, windowPos.y + plotHeight),
