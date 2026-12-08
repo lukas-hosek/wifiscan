@@ -165,6 +165,13 @@ void SpectrumPanel::Render(const std::vector<wifi::Network>& networks, std::stri
 		if (ImGui::IsKeyPressed(ImGuiKey_LeftArrow, true))
 			ImGui::SetScrollX(ImGui::GetScrollX() - slotWidth);
 
+		// Most mice have no horizontal wheel, so the vertical wheel scrolls the channels while the plot has nothing
+		// to scroll vertically. Lanes mode with more lanes than fit keeps the wheel for its vertical scroll.
+		const ImGuiIO& io = ImGui::GetIO();
+		if (io.MouseWheel != 0.0f && !io.KeyShift && !io.KeyCtrl && ImGui::GetScrollMaxY() == 0.0f &&
+			ImGui::IsWindowHovered())
+			ImGui::SetScrollX(ImGui::GetScrollX() - io.MouseWheel * slotWidth);
+
 		view.RenderPlot(axis, aps, focused, plotHeight, revealSelection, selectedBssid);
 	}
 	ImGui::EndChild();
