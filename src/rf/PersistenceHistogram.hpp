@@ -55,7 +55,7 @@ public:
 	[[nodiscard]] float SweepsPerSecond() const;
 
 private:
-	// One sweep's level row per bin; kNoLevel where the sweep had no data
+	// One sweep's level per bin, trace after trace; kNoLevel where a trace had no data
 	using LevelRow = std::vector<uint8_t>;
 	static constexpr uint8_t kNoLevel = 0xFF;
 

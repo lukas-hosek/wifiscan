@@ -2,6 +2,7 @@
 // wifiscan - copyright (c) 2026 Lukas Hosek
 #pragma once
 #include "wifi/ChannelPlan.hpp"
+#include <array>
 #include <cstdint>
 #include <span>
 #include <string>
@@ -88,10 +89,14 @@ struct DeviceLimits
 // One completed pass over the whole sweep range: power per bin, from lowHz upwards
 struct Sweep
 {
+	// A pass captures the range twice, through tunings offset from each other. The captures are kept apart, not
+	// merged, so the persistence view shows how they overlap.
+	static constexpr size_t kTraceCount = 2;
+
 	uint64_t lowHz{0};
 	double binWidthHz{0.0};
-	// NaN where no tuning step delivered data in this pass
-	std::vector<float> powerDbfs;
+	// All traces have the same size. NaN where no tuning delivered data in this pass.
+	std::array<std::vector<float>, kTraceCount> tracesDbfs;
 };
 
 } // namespace rf

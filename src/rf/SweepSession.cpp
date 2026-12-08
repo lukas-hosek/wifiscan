@@ -50,7 +50,7 @@ int SweepSession::StepCountOf(wifi::Band band) const
 
 int SweepSession::BinCountOf(wifi::Band band, int fftSize) const
 {
-	// Every step contributes four quarter-FFT slices, i.e. fftSize bins
+	// Every step is one sample rate wide, i.e. fftSize bins
 	return StepCountOf(band) * fftSize;
 }
 

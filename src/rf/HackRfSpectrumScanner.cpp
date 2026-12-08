@@ -15,7 +15,7 @@ namespace
 static_assert(SweepAssembler::kBlockBytes == BYTES_PER_BLOCK, "SweepAssembler must match libhackrf's block size");
 
 // hackrf_sweep's fixed sweep geometry: 20 Msps, one 20 MHz step per pair of interleaved tunings, tuned 7.5 MHz
-// (3/8 of the rate) above the step's start so its two kept slices dodge the DC spike.
+// (3/8 of the rate) above the step's start.
 constexpr uint32_t kSampleRateHz = 20'000'000;
 constexpr uint32_t kStepMhz = 20;
 constexpr uint32_t kSweepOffsetHz = 7'500'000;
@@ -29,7 +29,7 @@ constexpr std::array<uint32_t, 16> kBasebandFiltersHz{1'750'000, 2'500'000, 3'50
 	7'000'000, 8'000'000, 9'000'000, 10'000'000, 12'000'000, 14'000'000, 15'000'000, 20'000'000, 24'000'000,
 	28'000'000};
 
-// Odd multiples of 4 only: the interleaved bin selection tiles a step exactly for those (see SweepAssembler).
+// Odd multiples of 4 only, as hackrf_sweep requires.
 // 4 gives 5 MHz bins, 644 about 31 kHz; hackrf_sweep goes down to 8180 (2.4 kHz), but the persistence view caps
 // the bin count long before that.
 constexpr std::array<int, 8> kFftSizes{4, 12, 20, 44, 84, 164, 324, 644};

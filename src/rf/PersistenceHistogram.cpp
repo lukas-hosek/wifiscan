@@ -3,6 +3,7 @@
 #include "PersistenceHistogram.hpp"
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 
 namespace rf
 {
@@ -30,11 +31,13 @@ uint8_t PersistenceHistogram::LevelOf(float powerDbfs)
 
 void PersistenceHistogram::AddRow(const LevelRow& row, int delta)
 {
-	for (size_t column = 0; column < row.size(); ++column)
+	for (size_t i = 0; i < row.size(); ++i)
 	{
-		if (row[column] == kNoLevel)
+		if (row[i] == kNoLevel)
 			continue;
-		uint16_t& count = _counts[column * kLevelCount + row[column]];
+		// The row holds the sweep's traces back to back
+		size_t column = i % static_cast<size_t>(_columns);
+		uint16_t& count = _counts[column * kLevelCount + row[i]];
 		count = static_cast<uint16_t>(count + delta);
 	}
 }
@@ -53,7 +56,7 @@ void PersistenceHistogram::OnSweep(const Sweep& sweep)
 	std::lock_guard lock(_mutex);
 
 	// A different bin layout means the sweep was reconfigured; the old counts no longer line up with its bins.
-	auto columns = static_cast<int>(sweep.powerDbfs.size());
+	auto columns = static_cast<int>(sweep.tracesDbfs.front().size());
 	if (columns != _columns || sweep.lowHz != _lowHz || sweep.binWidthHz != _binWidthHz)
 	{
 		ResetLocked();
@@ -63,8 +66,10 @@ void PersistenceHistogram::OnSweep(const Sweep& sweep)
 		_counts.assign(static_cast<size_t>(columns) * kLevelCount, 0);
 	}
 
-	LevelRow row(sweep.powerDbfs.size());
-	std::transform(sweep.powerDbfs.begin(), sweep.powerDbfs.end(), row.begin(), LevelOf);
+	LevelRow row;
+	row.reserve(sweep.tracesDbfs.size() * static_cast<size_t>(columns));
+	for (const std::vector<float>& trace : sweep.tracesDbfs)
+		std::transform(trace.begin(), trace.end(), std::back_inserter(row), LevelOf);
 	DropOldestUntil(static_cast<size_t>(_historySweeps - 1));
 	AddRow(row, +1);
 	_window.push_back(std::move(row));

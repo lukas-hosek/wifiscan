@@ -286,9 +286,11 @@ void RfControls::RenderButtons(wifi::Band band)
 void RfControls::RenderPopover(wifi::Band band, ImVec2 cogCentre, float cogRadius)
 {
 	float scale = DpiScale();
-	// Hangs under the cog, its right edge on the cog's right edge
-	ImGui::SetNextWindowPos(ImVec2(cogCentre.x + cogRadius, cogCentre.y + cogRadius + kPopoverGap * scale),
-		ImGuiCond_Always, ImVec2(1.0f, 0.0f));
+	// Hangs under the cog, its right edge on the panel's right content edge (the mode pill's right edge), so it covers
+	// the far end of the chart rather than its middle. The notch still points at the cog.
+	float rightEdge = ImGui::GetWindowPos().x + ImGui::GetWindowContentRegionMax().x;
+	ImGui::SetNextWindowPos(ImVec2(rightEdge, cogCentre.y + cogRadius + kPopoverGap * scale), ImGuiCond_Always,
+		ImVec2(1.0f, 0.0f));
 	ImGui::SetNextWindowSize(ImVec2(kPopoverWidth * scale, 0.0f));
 
 	ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ScaledPixels(kPopoverPadding, scale));

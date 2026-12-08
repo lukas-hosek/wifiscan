@@ -13,9 +13,9 @@ namespace rf
 
 // Turns the block stream of a HackRF sweep into whole-band sweeps, using the same bin selection as hackrf_sweep.
 //
-// The device tunes step by step in interleaved mode: every 20 MHz step is captured as two tunings 5 MHz apart, and
-// each tuning keeps two 5 MHz slices of its FFT that avoid both the DC spike in the centre and the filter roll-off
-// at the edges. Together the four slices tile the step exactly when fftSize is an odd multiple of 4.
+// The device tunes step by step in interleaved mode: every 20 MHz step is captured as two tunings 5 MHz apart.
+// Unlike hackrf_sweep, which crops each tuning to two 5 MHz slices, the whole FFT is kept: the first tunings of all
+// steps tile one trace and the second tunings another, so neighbouring captures overlap.
 //
 // Holds no device handle, so it can also be driven with recorded or synthetic blocks.
 class SweepAssembler
@@ -30,7 +30,7 @@ public:
 	// Decodes one transfer of whole blocks and hands every sweep it completes to sink
 	void Feed(std::span<const uint8_t> transfer, ISweepSink& sink);
 
-	[[nodiscard]] size_t BinCount() const noexcept { return _sweep.powerDbfs.size(); }
+	[[nodiscard]] size_t BinCount() const noexcept { return _sweep.tracesDbfs.front().size(); }
 
 private:
 	// The tuned frequency in Hz, or nullopt when the block has no header (hackrf_sweep skips those too)
@@ -39,8 +39,11 @@ private:
 	// Adds the power spectrum of the block's last fftSize samples: the earlier ones may still carry the retune.
 	void AccumulateBlock(std::span<const uint8_t> block);
 
-	// Writes the current tuning's two slices, averaged over its blocks, into the sweep
+	// Writes the current tuning's spectrum, averaged over its blocks, into its trace
 	void FinishTuning();
+
+	// Marks every bin of the sweep as not captured yet
+	void ClearSweep();
 
 	uint64_t _lowHz;
 	WindowedFft _fft;
