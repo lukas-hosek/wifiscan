@@ -2,6 +2,7 @@
 // wifiscan - copyright (c) 2026 Lukas Hosek
 #pragma once
 #include "ApLabel.hpp"
+#include "ChannelAxis.hpp"
 #include "IChannelView.hpp"
 #include <vector>
 
@@ -16,7 +17,7 @@ class LanesView final : public IChannelView
 {
 public:
 	void RenderGutter(float plotHeight) override;
-	void RenderPlot(const ChannelAxis& axis, std::span<const BandAp> aps, const BandAp* focused, float plotHeight,
+	void RenderPlot(const wifi::ChannelPlan& plan, std::span<const BandAp> aps, const BandAp* focused, float plotHeight,
 		bool revealFocused, std::string& selectedBssid) override;
 
 private:

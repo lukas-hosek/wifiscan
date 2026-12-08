@@ -19,6 +19,13 @@ if(NOT CMAKE_BUILD_TYPE)
 endif()
 
 option(WIFISCAN_ENABLE_GUI "Build the ImGui graphical UI (--gui)" ON)
+option(WIFISCAN_ENABLE_RF "Build HackRF spectrum sweeping (the GUI's Spectrum+RF mode)" ON)
+
+# The GUI is the only front-end that shows RF data.
+if(WIFISCAN_ENABLE_RF AND NOT WIFISCAN_ENABLE_GUI)
+	message(STATUS "WIFISCAN_ENABLE_RF needs WIFISCAN_ENABLE_GUI; building without HackRF support")
+	set(WIFISCAN_ENABLE_RF OFF)
+endif()
 
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(NL3     REQUIRED IMPORTED_TARGET libnl-3.0)
@@ -97,7 +104,9 @@ if(WIFISCAN_ENABLE_GUI)
 		src/gui/ImGuiExtras.cpp
 		src/gui/StatusBarPanel.cpp
 		src/gui/NetworkTablePanel.cpp
+		src/gui/BandAxis.cpp
 		src/gui/ChannelAxis.cpp
+		src/gui/FrequencyAxis.cpp
 		src/gui/ApLabel.cpp
 		src/gui/SpectrumView.cpp
 		src/gui/LanesView.cpp
@@ -106,6 +115,26 @@ if(WIFISCAN_ENABLE_GUI)
 	)
 	target_link_libraries(wifiscan PRIVATE imgui)
 	target_compile_definitions(wifiscan PRIVATE WIFISCAN_GUI)
+endif()
+
+if(WIFISCAN_ENABLE_RF)
+	pkg_check_modules(HACKRF REQUIRED IMPORTED_TARGET libhackrf)
+
+	target_sources(wifiscan PRIVATE
+		src/rf/Fft.cpp
+		src/rf/SweepAssembler.cpp
+		src/rf/PersistenceHistogram.cpp
+		src/rf/HackRfSpectrumScanner.cpp
+		src/rf/SweepSession.cpp
+		src/gui/Colormap.cpp
+		src/gui/PersistenceTexture.cpp
+		src/gui/SpectrumRfView.cpp
+		src/gui/RfControls.cpp
+	)
+	# PocketFFT is header-only; SYSTEM keeps the project's strict warnings off it.
+	target_include_directories(wifiscan SYSTEM PRIVATE third_party/pocketfft)
+	target_link_libraries(wifiscan PRIVATE PkgConfig::HACKRF)
+	target_compile_definitions(wifiscan PRIVATE WIFISCAN_RF)
 endif()
 
 include(GNUInstallDirs)

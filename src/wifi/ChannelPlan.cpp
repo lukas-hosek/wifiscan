@@ -9,6 +9,9 @@ namespace wifi
 namespace
 {
 
+// Every channel is 20 MHz wide; wider operating channels are bonded from these.
+constexpr uint32_t kChannelWidthMhz = 20;
+
 constexpr std::array<int, 14> kChannels24{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14};
 // 169-177 are U-NII-4, allowed in the US since 2020; listing them also keeps 40/80/160 MHz blocks bonded across 165
 // (167, 171, 163) on the axis.
@@ -59,6 +62,17 @@ std::optional<ChannelRange> ChannelPlan::ChannelRangeWithin(uint32_t lowMhz, uin
 	return range;
 }
 
+uint32_t ChannelPlan::ChannelSpacingMhz() const noexcept { return _band == Band::GHz2_4 ? 5U : kChannelWidthMhz; }
+
+FrequencyRange ChannelPlan::FrequencySpan() const noexcept
+{
+	if (_channels.empty())
+		return FrequencyRange{0, 0};
+	// Bonded 40-320 MHz channels are built from listed 20 MHz channels, so none reaches past the outer 20 MHz edges.
+	return FrequencyRange{ChannelToFreq(_channels.front(), _band) - kChannelWidthMhz / 2,
+		ChannelToFreq(_channels.back(), _band) + kChannelWidthMhz / 2};
+}
+
 float ChannelPlan::EdgeOverhangSlots() const noexcept
 {
 	// A 2.4 GHz channel is 20 MHz wide on a 5 MHz slot grid: from its mid-slot centre it reaches 2 slots either way,
@@ -72,7 +86,7 @@ std::optional<float> ChannelPlan::SlotPositionOf(uint32_t frequencyMhz, int anch
 	if (anchorSlot < 0)
 		return std::nullopt;
 
-	float slotMhz = _band == Band::GHz2_4 ? 5.0f : 20.0f;
+	auto slotMhz = static_cast<float>(ChannelSpacingMhz());
 	float offsetMhz = static_cast<float>(frequencyMhz) - static_cast<float>(ChannelToFreq(anchorChannel, _band));
 	return static_cast<float>(anchorSlot) + 0.5f + offsetMhz / slotMhz;
 }

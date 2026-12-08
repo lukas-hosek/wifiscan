@@ -15,15 +15,8 @@ namespace
 
 using theme::UiColor;
 
-// dBm range of the vertical axis, and the grid step
-constexpr int kAxisTopDbm = -10;
-constexpr int kAxisBottomDbm = -90;
-constexpr int kGridStepDbm = 20;
-
 // Layout in px at 1x scale
 constexpr float kTopMargin = 10.0f;
-constexpr float kTickRowHeight = 18.0f;
-constexpr float kGutterLabelInset = 6.0f;
 constexpr float kLabelHeight = 18.0f;
 constexpr float kLabelRounding = 3.0f;
 // Gap between a hump's plateau and the label resting on it
@@ -54,14 +47,22 @@ float FadeFor(const BandAp* ap, const BandAp* focused)
 	return (focused != nullptr && ap != focused) ? kFadedAlpha : 1.0f;
 }
 
+uint32_t OccupiedWidthMhz(const BandAp* ap) { return ap->network->_frequencyHigh - ap->network->_frequencyLow; }
+
 } // namespace
 
 float SpectrumView::ChartGeometry::YOf(int signalDbm) const
 {
-	int clamped = std::clamp(signalDbm, kAxisBottomDbm, kAxisTopDbm);
-	float fromTop = static_cast<float>(kAxisTopDbm - clamped) / static_cast<float>(kAxisTopDbm - kAxisBottomDbm);
+	return YOfUnclamped(static_cast<float>(std::clamp(signalDbm, kAxisBottomDbm, kAxisTopDbm)));
+}
+
+float SpectrumView::ChartGeometry::YOfUnclamped(float dbm) const
+{
+	float fromTop = (static_cast<float>(kAxisTopDbm) - dbm) / static_cast<float>(kAxisTopDbm - kAxisBottomDbm);
 	return chartTop + fromTop * (baseline - chartTop);
 }
+
+SpectrumView::HumpStyle SpectrumView::Humps() const { return HumpStyle{kHumpFillAlpha, kFocusedHumpFillAlpha, 1.0f}; }
 
 SpectrumView::ChartGeometry SpectrumView::Geometry(float plotHeight)
 {
@@ -93,14 +94,18 @@ void SpectrumView::RenderGutter(float plotHeight)
 	}
 }
 
-void SpectrumView::RenderPlot(const ChannelAxis& axis, std::span<const BandAp> aps, const BandAp* focused,
+void SpectrumView::RenderPlot(const wifi::ChannelPlan& plan, std::span<const BandAp> aps, const BandAp* focused,
 	float plotHeight, bool revealFocused, std::string& selectedBssid)
 {
+	FrequencyAxis axis = FrequencyAxis::Fit(plan, aps, ImGui::GetContentRegionAvail().x);
+	axis.HandleScrollInput();
+
 	ImDrawList* draw = ImGui::GetWindowDrawList();
 	ImVec2 origin = ImGui::GetCursorScreenPos();
 	float scale = DpiScale();
 	ChartGeometry geometry = Geometry(plotHeight);
 
+	DrawUnderlay(draw, origin, axis, geometry);
 	DrawGrid(draw, origin, axis.plotWidth, geometry);
 
 	// Widest first, then weakest first, so narrow strong APs stay on top. The focused AP goes last of all.
@@ -113,14 +118,13 @@ void SpectrumView::RenderPlot(const ChannelAxis& axis, std::span<const BandAp> a
 		{
 			if ((a == focused) != (b == focused))
 				return b == focused;
-			float widthA = a->span.hi - a->span.lo;
-			float widthB = b->span.hi - b->span.lo;
-			if (widthA != widthB)
-				return widthA > widthB;
+			if (OccupiedWidthMhz(a) != OccupiedWidthMhz(b))
+				return OccupiedWidthMhz(a) > OccupiedWidthMhz(b);
 			return a->network->_signalDbm < b->network->_signalDbm;
 		});
+	HumpStyle humpStyle = Humps();
 	for (const BandAp* ap : humpOrder)
-		DrawHump(draw, origin, axis, *ap, geometry, ap == focused, FadeFor(ap, focused));
+		DrawHump(draw, origin, axis, *ap, geometry, humpStyle, ap == focused, FadeFor(ap, focused));
 
 	// Labels draw in placement order with the focused one last. Two passes: all leader lines first, then all
 	// boxes, so a leader running down past other labels stays visible through their translucent boxes instead of
@@ -159,7 +163,11 @@ void SpectrumView::RenderPlot(const ChannelAxis& axis, std::span<const BandAp> a
 	}
 
 	if (revealFocused && focused != nullptr)
-		axis.ScrollIntoView(focused->span);
+	{
+		const wifi::Network& net = *focused->network;
+		axis.ScrollIntoView(axis.ClippedLeft(static_cast<float>(net._frequencyLow)),
+			axis.ClippedRight(static_cast<float>(net._frequencyHigh)));
+	}
 
 	// Reserve the content extent so the horizontal scroll range is right. Never taller than the visible area, or a
 	// vertical scrollbar would appear.
@@ -167,7 +175,7 @@ void SpectrumView::RenderPlot(const ChannelAxis& axis, std::span<const BandAp> a
 }
 
 std::vector<SpectrumView::PlacedLabel> SpectrumView::PlaceLabels(
-	const ChannelAxis& axis, std::span<const BandAp> aps, const ChartGeometry& geometry)
+	const FrequencyAxis& axis, std::span<const BandAp> aps, const ChartGeometry& geometry)
 {
 	float scale = DpiScale();
 	float height = kLabelHeight * scale;
@@ -180,8 +188,8 @@ std::vector<SpectrumView::PlacedLabel> SpectrumView::PlaceLabels(
 	for (auto apIt = aps.rbegin(); apIt != aps.rend(); ++apIt)
 	{
 		const BandAp& ap = *apIt;
-		float left = axis.ClippedLeft(ap.span);
-		float right = axis.ClippedRight(ap.span);
+		float left = axis.ClippedLeft(static_cast<float>(ap.network->_frequencyLow));
+		float right = axis.ClippedRight(static_cast<float>(ap.network->_frequencyHigh));
 		if (right <= left)
 			continue;
 
@@ -228,16 +236,17 @@ void SpectrumView::DrawGrid(ImDrawList* draw, ImVec2 origin, float plotWidth, co
 	}
 }
 
-void SpectrumView::DrawHump(ImDrawList* draw, ImVec2 origin, const ChannelAxis& axis, const BandAp& ap,
-	const ChartGeometry& geometry, bool isFocused, float alpha)
+void SpectrumView::DrawHump(ImDrawList* draw, ImVec2 origin, const FrequencyAxis& axis, const BandAp& ap,
+	const ChartGeometry& geometry, const HumpStyle& style, bool isFocused, float alpha)
 {
 	float scale = DpiScale();
-	float x0 = origin.x + axis.SlotX(ap.span.lo);
-	float x1 = origin.x + axis.SlotX(ap.span.hi);
+	float x0 = origin.x + axis.XOf(static_cast<float>(ap.network->_frequencyLow));
+	float x1 = origin.x + axis.XOf(static_cast<float>(ap.network->_frequencyHigh));
 	float top = origin.y + geometry.YOf(ap.network->_signalDbm);
 	float base = origin.y + geometry.baseline;
-	// Slope width: at most 90% of a slot, and never more than a quarter of the hump so the plateau survives
-	float slope = std::min(0.9f * axis.slotWidth, 0.25f * (x1 - x0));
+	// Slope width: at most 90% of the channel spacing, and never more than a quarter of the hump so the plateau
+	// survives
+	float slope = std::min(0.9f * axis.channelStepWidth, 0.25f * (x1 - x0));
 	ImU32 color = theme::SignalColor(ap.network->_signalDbm);
 
 	// Baseline up an S-curve, across the plateau, down an S-curve. The fill closes along the baseline.
@@ -253,18 +262,19 @@ void SpectrumView::DrawHump(ImDrawList* draw, ImVec2 origin, const ChannelAxis& 
 	// The S-curves make the shape non-convex, so it needs the concave fill. A flat hump (at the bottom of the axis)
 	// has no area. Anti-aliasing is off for the fill: ImGui's AA concave fill insets the vertices of its thin
 	// triangles, they overlap, and the translucent fill shows dotted seams. The anti-aliased stroke covers the edge
-	// anyway.
-	if (base - top >= 1.0f)
+	// anyway. An outline-only style skips the fill altogether.
+	float fillAlpha = isFocused ? style.focusedFillAlpha : style.fillAlpha;
+	if (base - top >= 1.0f && fillAlpha > 0.0f)
 	{
 		ImDrawListFlags savedFlags = draw->Flags;
 		draw->Flags &= ~ImDrawListFlags_AntiAliasedFill;
 		buildOutline();
-		draw->PathFillConcave(theme::WithAlpha(color, (isFocused ? kFocusedHumpFillAlpha : kHumpFillAlpha) * alpha));
+		draw->PathFillConcave(theme::WithAlpha(color, fillAlpha * alpha));
 		draw->Flags = savedFlags;
 	}
 	buildOutline();
-	draw->PathStroke(
-		theme::WithAlpha(color, alpha), ImDrawFlags_None, (isFocused ? kFocusedHumpStroke : kHumpStroke) * scale);
+	draw->PathStroke(theme::WithAlpha(color, style.strokeAlpha * alpha), ImDrawFlags_None,
+		(isFocused ? kFocusedHumpStroke : kHumpStroke) * scale);
 }
 
 void SpectrumView::DrawLeader(ImDrawList* draw, ImVec2 origin, const PlacedLabel& label, float alpha)

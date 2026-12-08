@@ -1,23 +1,35 @@
 // SPDX-License-Identifier: MIT
 // wifiscan - copyright (c) 2026 Lukas Hosek
 #pragma once
-#include "ChannelAxis.hpp"
 #include "LanesView.hpp"
 #include "SpectrumView.hpp"
 #include "wifi/ChannelPlan.hpp"
 #include "wifi/Network.hpp"
+#include <cstdint>
 #include <string>
 #include <vector>
+#ifdef WIFISCAN_RF
+#include "RfControls.hpp"
+#include "SpectrumRfView.hpp"
+#include "rf/SweepSession.hpp"
+#endif
 
 namespace gui
 {
 
-// Every AP of one band over its channel axis, shown in one of two modes: Spectrum (signal humps) or Lanes (packed
-// bars plus a congestion row). The panel owns the band and mode toggles, the scrolling windows and following the
-// shared selection; the active IChannelView does the drawing.
+// Every AP of one band, shown in one of the modes: Spectrum (signal humps), Spectrum+RF (the humps over measured RF,
+// when built with HackRF support) or Lanes (packed bars plus a congestion row). The panel owns the band and mode
+// toggles, the scrolling windows and following the shared selection; the active IChannelView does the drawing.
 class SpectrumPanel
 {
 public:
+#ifdef WIFISCAN_RF
+	explicit SpectrumPanel(rf::SweepSession& sweepSession);
+
+	// Frees GL resources. Call while the GL context still exists.
+	void ReleaseGpuResources();
+#endif
+
 	void Render(const std::vector<wifi::Network>& networks, std::string& selectedBssid);
 
 private:
@@ -25,10 +37,13 @@ private:
 	enum class DisplayMode
 	{
 		Spectrum,
+#ifdef WIFISCAN_RF
+		SpectrumRf,
+#endif
 		Lanes
 	};
 
-	// Tab / Shift+Tab cycle the band, M toggles the mode (global shortcuts).
+	// Tab / Shift+Tab cycle the band, M cycles the mode (global shortcuts).
 	void HandleKeyboard();
 	void RenderToolbar();
 
@@ -41,6 +56,18 @@ private:
 		const std::vector<wifi::Network>& networks, const wifi::ChannelPlan& plan);
 
 	[[nodiscard]] IChannelView& ActiveView();
+	[[nodiscard]] wifi::Band ActiveBand() const;
+
+	// Bit i set = mode i can't be chosen right now
+	[[nodiscard]] uint32_t DisabledModes() const;
+
+#ifdef WIFISCAN_RF
+	[[nodiscard]] bool IsRfMode() const { return _modeIndex == static_cast<int>(DisplayMode::SpectrumRf); }
+
+	// Tells the session whether Spectrum+RF is shown and which band to sweep, and hands the view this band's display
+	// settings
+	void SyncRfSession();
+#endif
 
 	// Index into wifi::kSupportedBands; the band toggle edits it in place, so it is the single source of truth.
 	int _activeBandIndex{0};
@@ -52,6 +79,15 @@ private:
 
 	SpectrumView _spectrumView;
 	LanesView _lanesView;
+
+#ifdef WIFISCAN_RF
+	rf::SweepSession& _sweepSession;
+	RfControls _rfControls;
+	SpectrumRfView _spectrumRfView;
+	// What the session was last told
+	bool _rfModeShown{false};
+	wifi::Band _sweepBand{wifi::Band::GHz2_4};
+#endif
 };
 
 } // namespace gui

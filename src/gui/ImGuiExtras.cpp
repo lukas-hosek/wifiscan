@@ -17,6 +17,9 @@ float DpiScale()
 namespace
 {
 
+// A disabled segment's label is the muted colour at this opacity
+constexpr float kDisabledSegmentAlpha = 0.35f;
+
 // Per-segment widths: label text plus horizontal padding on both sides.
 std::vector<float> SegmentWidths(std::span<const char* const> labels)
 {
@@ -38,19 +41,28 @@ float SegmentedControlWidth(std::span<const char* const> labels)
 	return total;
 }
 
-bool SegmentedControl(const char* id, std::span<const char* const> labels, int& selectedIndex)
+float SegmentedControlHeight()
+{
+	// Vertical padding around the font height
+	return ImGui::GetFontSize() + 2.0f * 6.0f * DpiScale();
+}
+
+bool SegmentedControl(const char* id, std::span<const char* const> labels, int& selectedIndex, uint32_t disabledMask)
 {
 	int count = static_cast<int>(labels.size());
 	if (count == 0)
 		return false;
 
 	float scale = DpiScale();
+	auto isDisabled = [disabledMask](int segment)
+	{
+		return segment < 32 && (disabledMask & (1u << segment)) != 0;
+	};
 
-	// Geometry: vertical padding around the font height. The pill rounding is half the height (a full capsule);
-	// the inset segment fill rounds a touch tighter so it nests inside the border.
-	const float padY = 6.0f * scale;
+	// Geometry: the pill rounding is half the height (a full capsule); the inset segment fill rounds a touch
+	// tighter so it nests inside the border.
 	const float inset = 2.0f * scale;
-	const float height = ImGui::GetFontSize() + 2.0f * padY;
+	const float height = SegmentedControlHeight();
 	const float rounding = height * 0.5f;
 	const float innerRounding = rounding - inset;
 
@@ -75,7 +87,7 @@ bool SegmentedControl(const char* id, std::span<const char* const> labels, int& 
 			float next = x + segWidths[static_cast<size_t>(i)];
 			if (mouseX >= x && mouseX < next)
 			{
-				hotSegment = i;
+				hotSegment = isDisabled(i) ? -1 : i;
 				break;
 			}
 			x = next;
@@ -119,6 +131,8 @@ bool SegmentedControl(const char* id, std::span<const char* const> labels, int& 
 			textColor = IM_COL32_BLACK;
 		else if (i == hotSegment)
 			textColor = theme::Color(theme::UiColor::DataValue);
+		else if (isDisabled(i))
+			textColor = theme::WithAlpha(theme::Color(theme::UiColor::Muted), kDisabledSegmentAlpha);
 		else
 			textColor = theme::Color(theme::UiColor::Muted);
 		draw->AddText(textPos, textColor, label);

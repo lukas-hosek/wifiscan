@@ -12,11 +12,29 @@ namespace wifi
 // Bands that have a channel axis, in the order the band selectors show them.
 inline constexpr std::array<Band, 3> kSupportedBands{Band::GHz2_4, Band::GHz5, Band::GHz6};
 
+// Position of a band in kSupportedBands, for per-band arrays; 0 for a band that isn't listed
+[[nodiscard]] constexpr size_t SupportedBandIndex(Band band)
+{
+	for (size_t i = 0; i < kSupportedBands.size(); ++i)
+		if (kSupportedBands[i] == band)
+			return i;
+	return 0;
+}
+
 // A run of a band's channels, both ends included
 struct ChannelRange
 {
 	int low;
 	int high;
+};
+
+// A frequency range in MHz, both edges included
+struct FrequencyRange
+{
+	uint32_t lowMhz;
+	uint32_t highMhz;
+
+	bool operator==(const FrequencyRange&) const = default;
 };
 
 // The channel axis of one band: which 20 MHz channels it lists, one slot each, and where a frequency falls on it.
@@ -40,6 +58,13 @@ public:
 	// gaps between 5 GHz channel groups from taking room, and copes with 2.4 GHz channel 14, which is off the 5 MHz
 	// grid. nullopt when the anchor isn't listed.
 	[[nodiscard]] std::optional<float> SlotPositionOf(uint32_t frequencyMhz, int anchorChannel) const;
+
+	// Distance between neighbouring channel centres: 5 MHz on 2.4 GHz, 20 MHz on 5/6 GHz.
+	[[nodiscard]] uint32_t ChannelSpacingMhz() const noexcept;
+
+	// The spectrum the band's operating channels can occupy: from the lower edge of the lowest listed channel to the
+	// upper edge of the highest one.
+	[[nodiscard]] FrequencyRange FrequencySpan() const noexcept;
 
 	// How many slots a channel's occupied spectrum can reach before the first or after the last listed slot.
 	[[nodiscard]] float EdgeOverhangSlots() const noexcept;

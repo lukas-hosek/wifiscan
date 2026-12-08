@@ -67,9 +67,12 @@ void LanesView::RenderGutter(float /*plotHeight*/)
 	DrawRowCaption(draw, pos, width, kCongestionTop * scale, kCongestionHeight * scale, "APs");
 }
 
-void LanesView::RenderPlot(const ChannelAxis& axis, std::span<const BandAp> aps, const BandAp* focused,
+void LanesView::RenderPlot(const wifi::ChannelPlan& plan, std::span<const BandAp> aps, const BandAp* focused,
 	float plotHeight, bool revealFocused, std::string& selectedBssid)
 {
+	ChannelAxis axis = ChannelAxis::Fit(plan, aps, ImGui::GetContentRegionAvail().x);
+	axis.HandleScrollInput();
+
 	ImDrawList* draw = ImGui::GetWindowDrawList();
 	// origin scrolls with the content; windowPos stays put and anchors the pinned rows.
 	ImVec2 origin = ImGui::GetCursorScreenPos();
@@ -128,7 +131,7 @@ void LanesView::RenderPlot(const ChannelAxis& axis, std::span<const BandAp> aps,
 
 	if (revealFocused && focusedBar != nullptr)
 	{
-		axis.ScrollIntoView(focused->span);
+		axis.ScrollIntoView(focusedBar->barLeft, focusedBar->barRight);
 
 		// Vertically, the lanes are visible between the pinned rows and the bottom of the plot.
 		float laneTop = LaneTop(focusedBar->lane);
@@ -241,7 +244,7 @@ void LanesView::DrawCongestionRow(
 
 		// Cells sit 1 px apart so neighbouring counts stay distinct
 		ImVec2 cellMin(origin.x + axis.SlotX(slotLo), top);
-		ImVec2 cellMax(cellMin.x + axis.slotWidth - scale, top + height);
+		ImVec2 cellMax(cellMin.x + axis.channelStepWidth - scale, top + height);
 		ImU32 background = theme::Color(UiColor::EmptySlot);
 		if (count > 0)
 		{
@@ -254,7 +257,8 @@ void LanesView::DrawCongestionRow(
 		std::string text = count > 0 ? std::to_string(count) : "\xC2\xB7"; // U+00B7 middle dot
 		ImU32 textColor = count > 0 ? IM_COL32_WHITE : theme::Color(UiColor::Muted);
 		ImVec2 textSize = ImGui::CalcTextSize(text.c_str());
-		draw->AddText(ImVec2(cellMin.x + (axis.slotWidth - textSize.x) * 0.5f, top + (height - textSize.y) * 0.5f),
+		draw->AddText(
+			ImVec2(cellMin.x + (axis.channelStepWidth - textSize.x) * 0.5f, top + (height - textSize.y) * 0.5f),
 			textColor, text.c_str());
 	}
 }

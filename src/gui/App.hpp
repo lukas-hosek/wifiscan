@@ -10,6 +10,10 @@
 #include <string>
 #include <thread>
 #include <vector>
+#ifdef WIFISCAN_RF
+#include "rf/ISpectrumScanner.hpp"
+#include "rf/SweepSession.hpp"
+#endif
 
 struct GLFWwindow;
 
@@ -28,7 +32,12 @@ namespace gui
 class App
 {
 public:
+#ifdef WIFISCAN_RF
+	// spectrumScanner feeds the Spectrum+RF mode
+	App(wifi::IScanner& scanner, rf::ISpectrumScanner& spectrumScanner);
+#else
 	explicit App(wifi::IScanner& scanner);
+#endif
 
 	// Opens the window and runs the ImGui loop; blocks until the window is
 	// closed or the user presses 'q' / Escape.
@@ -60,6 +69,12 @@ private:
 	// BSSID of the AP selected in the table or either spectrum mode; empty when nothing is selected. Only the
 	// render thread touches it, so it needs no lock.
 	std::string _selectedBssid;
+
+#ifdef WIFISCAN_RF
+	// Declared before the panels, which keep a reference to it. Run() starts it once GLFW is up and stops it before
+	// GLFW goes down, as its change callback wakes the GLFW event loop.
+	rf::SweepSession _sweepSession;
+#endif
 
 	SpectrumPanel _spectrumPanel;
 	NetworkTablePanel _networkTablePanel;

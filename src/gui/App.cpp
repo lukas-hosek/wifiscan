@@ -35,7 +35,21 @@ bool IsGuiSupported()
 	return (wayland != nullptr && wayland[0] != '\0') || (x11 != nullptr && x11[0] != '\0');
 }
 
+#ifdef WIFISCAN_RF
+App::App(wifi::IScanner& scanner, rf::ISpectrumScanner& spectrumScanner)
+	: _scanner(scanner),
+	  // A new sweep or device state only needs a redraw; glfwPostEmptyEvent is documented thread-safe.
+	  _sweepSession(spectrumScanner,
+		  []
+		  {
+			  glfwPostEmptyEvent();
+		  }),
+	  _spectrumPanel(_sweepSession), _statusBarPanel(scanner)
+{
+}
+#else
 App::App(wifi::IScanner& scanner) : _scanner(scanner), _statusBarPanel(scanner) {}
+#endif
 
 void App::ScanLoop(std::stop_token stopToken)
 {
@@ -143,6 +157,9 @@ void App::Run()
 		{
 			ScanLoop(stopToken);
 		});
+#ifdef WIFISCAN_RF
+	_sweepSession.Start();
+#endif
 
 	ImVec4 clear = ImGui::ColorConvertU32ToFloat4(theme::Color(theme::UiColor::AppBackground));
 
@@ -174,6 +191,11 @@ void App::Run()
 	_scanThread.request_stop();
 	if (_scanThread.joinable())
 		_scanThread.join();
+#ifdef WIFISCAN_RF
+	// Also stops the sweep and releases the HackRF
+	_sweepSession.Stop();
+	_spectrumPanel.ReleaseGpuResources();
+#endif
 
 	ImGui_ImplOpenGL3_Shutdown();
 	ImGui_ImplGlfw_Shutdown();
@@ -193,7 +215,10 @@ void App::RenderFrame()
 	}
 	_statusBarPanel.SetStatus(statusMsg);
 
-	if (ImGui::IsKeyPressed(ImGuiKey_Escape) || ImGui::IsKeyPressed(ImGuiKey_Q))
+	// While a popup is open, Escape closes it rather than the app. No key repeat, so holding Escape to close a popup
+	// doesn't quit a moment later.
+	bool popupOpen = ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId | ImGuiPopupFlags_AnyPopupLevel);
+	if (!popupOpen && (ImGui::IsKeyPressed(ImGuiKey_Escape, false) || ImGui::IsKeyPressed(ImGuiKey_Q, false)))
 		_quit = true;
 
 	const ImGuiViewport* viewport = ImGui::GetMainViewport();

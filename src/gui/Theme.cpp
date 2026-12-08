@@ -66,6 +66,14 @@ ImU32 Color(UiColor element)
 		return IM_COL32(255, 255, 255, 13);
 	case UiColor::EmptySlot:
 		return IM_COL32(255, 255, 255, 8);
+	case UiColor::RfAccent:
+		return IM_COL32(167, 139, 250, 255);
+	case UiColor::RfLimitHatch:
+		return IM_COL32(255, 255, 255, 11);
+	case UiColor::RfLimitEdge:
+		return IM_COL32(155, 168, 185, 115);
+	case UiColor::PopoverBg:
+		return IM_COL32(20, 24, 33, 255);
 	}
 	return IM_COL32_WHITE;
 }

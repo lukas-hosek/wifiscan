@@ -46,6 +46,13 @@ enum class UiColor
 	GridLine,
 	SlotDivider,
 	EmptySlot,
+	// Measured RF (Spectrum+RF): its own hue, so it never reads as an AP's signal-strength colour
+	RfAccent,
+	// The part of a band above the SDR's rated range: faint hatch lines and the edge where it starts
+	RfLimitHatch,
+	RfLimitEdge,
+	// Popover windows such as the HackRF settings
+	PopoverBg,
 };
 
 [[nodiscard]] ImU32 Color(UiColor element);

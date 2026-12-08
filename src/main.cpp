@@ -10,6 +10,9 @@
 #ifdef WIFISCAN_GUI
 #include "gui/App.hpp"
 #endif
+#ifdef WIFISCAN_RF
+#include "rf/HackRfSpectrumScanner.hpp"
+#endif
 
 // Which front-end to run. Resolved from command-line flags, falling back to
 // auto-detection when none is given.
@@ -65,7 +68,14 @@ int main(int argc, char* argv[])
 		case UiType::Gui:
 		{
 #ifdef WIFISCAN_GUI
+#ifdef WIFISCAN_RF
+			// Only the GUI shows RF. Constructing it doesn't touch the device; the GUI opens it when Spectrum+RF is
+			// shown.
+			rf::HackRfSpectrumScanner spectrumScanner;
+			gui::App app(*scanner, spectrumScanner);
+#else
 			gui::App app(*scanner);
+#endif
 			app.Run();
 			return EXIT_SUCCESS;
 #else
