@@ -2,6 +2,7 @@
 // wifiscan - copyright (c) 2026 Lukas Hosek
 #include "SweepAssembler.hpp"
 #include <algorithm>
+#include <cassert>
 #include <cmath>
 #include <cstddef>
 #include <cstdlib>
@@ -15,6 +16,7 @@ namespace
 
 constexpr uint64_t kHzPerMhz = 1'000'000;
 constexpr size_t kHeaderBytes = 10;
+constexpr size_t kBytesPerSample = 2;
 // Floor for log10, far below anything an 8-bit receiver can report
 constexpr float kMinLinearPower = 1e-20f;
 
@@ -23,24 +25,25 @@ float ToDbfs(float linearPower) { return 10.0f * std::log10(std::max(linearPower
 } // namespace
 
 SweepAssembler::SweepAssembler(const SweepSettings& settings, uint32_t sampleRateHz)
-	: _lowHz(static_cast<uint64_t>(settings.rangeMhz.lowMhz) * kHzPerMhz),
-	  _fft(static_cast<size_t>(settings.resolution.fftSize)),
-	  _blockPower(static_cast<size_t>(settings.resolution.fftSize)),
-	  _tuningPowerSum(static_cast<size_t>(settings.resolution.fftSize))
+	: _fft(static_cast<size_t>(settings.resolution.fftSize)),
+	  _fftsPerBlock((kBlockBytes - kHeaderBytes) / kBytesPerSample / static_cast<size_t>(settings.resolution.fftSize)),
+	  _fftPower(static_cast<size_t>(settings.resolution.fftSize)),
+	  // The sweep offset is 3/8 of the rate, 3N/8 bins; the bins wholly inside it reach half a bin less. Exact because
+	  // N is an odd multiple of 4: the outermost kept bin then ends right on the step edge.
+	  _keptHalfWidth((3 * static_cast<std::ptrdiff_t>(settings.resolution.fftSize) - 4) / 8),
+	  // The DC spike and its window leakage. The coarsest FFT can only spare the centre bin.
+	  _dcHalfWidth(std::min<std::ptrdiff_t>(1, settings.resolution.fftSize / 4 - 1))
 {
-	uint64_t highHz = static_cast<uint64_t>(settings.rangeMhz.highMhz) * kHzPerMhz;
-	_sweep.lowHz = _lowHz;
-	_sweep.binWidthHz = static_cast<double>(sampleRateHz) / settings.resolution.fftSize;
-	auto binCount = static_cast<size_t>(std::llround(static_cast<double>(highHz - _lowHz) / _sweep.binWidthHz));
-	for (std::vector<float>& trace : _sweep.tracesDbfs)
-		trace.resize(binCount);
-	ClearSweep();
-}
+	// The centre column and the kept span are only exact for odd multiples of 4, the FFT sizes hackrf_sweep allows:
+	// only then do the FFT bins line up with the grid, which starts on a step edge.
+	assert(settings.resolution.fftSize % 8 == 4);
 
-void SweepAssembler::ClearSweep()
-{
-	for (std::vector<float>& trace : _sweep.tracesDbfs)
-		std::fill(trace.begin(), trace.end(), std::numeric_limits<float>::quiet_NaN());
+	uint64_t lowHz = static_cast<uint64_t>(settings.rangeMhz.lowMhz) * kHzPerMhz;
+	uint64_t highHz = static_cast<uint64_t>(settings.rangeMhz.highMhz) * kHzPerMhz;
+	_grid.lowHz = lowHz;
+	_grid.binWidthHz = static_cast<double>(sampleRateHz) / settings.resolution.fftSize;
+	_grid.columnCount = static_cast<int>(std::llround(static_cast<double>(highHz - lowHz) / _grid.binWidthHz));
+	_tuningPowersDbfs.reserve(static_cast<size_t>(settings.resolution.blocksPerStep) * _fftsPerBlock * KeptBinCount());
 }
 
 std::optional<uint64_t> SweepAssembler::HeaderFrequencyOf(std::span<const uint8_t> block)
@@ -67,69 +70,72 @@ void SweepAssembler::Feed(std::span<const uint8_t> transfer, ISweepSink& sink)
 		// dwell from ending the sweep on every block of its first step.
 		if (frequency != _tuningHz)
 		{
-			FinishTuning();
-			if (*frequency == _lowHz)
+			FinishTuning(sink);
+			// Within a pass the tunings only climb, so a lower one means the device wrapped to the range start, even
+			// when USB dropped the blocks of the start itself.
+			bool passStarts = *frequency == _grid.lowHz || (_tuningHz && *frequency < *_tuningHz);
+			if (passStarts)
 			{
 				if (_sweepStarted)
-				{
-					sink.OnSweep(_sweep);
-					ClearSweep();
-				}
+					sink.OnSweepFinished();
+				sink.OnSweepStarted(_grid);
 				_sweepStarted = true;
 			}
 			_tuningHz = frequency;
-			_tuningBlockCount = 0;
-			std::fill(_tuningPowerSum.begin(), _tuningPowerSum.end(), 0.0f);
 		}
 
 		if (_sweepStarted)
-			AccumulateBlock(block);
+			CaptureBlock(block);
 	}
 }
 
-void SweepAssembler::AccumulateBlock(std::span<const uint8_t> block)
+void SweepAssembler::CaptureBlock(std::span<const uint8_t> block)
 {
 	size_t fftSize = _fft.Size();
-	std::span<const uint8_t> tail = block.subspan(kBlockBytes - 2 * fftSize);
-	_fft.ComputePower(std::span<const int8_t>(reinterpret_cast<const int8_t*>(tail.data()), tail.size()), _blockPower);
-	for (size_t i = 0; i < fftSize; ++i)
-		_tuningPowerSum[i] += _blockPower[i];
-	++_tuningBlockCount;
+	// The FFTs end with the block, the same end hackrf_sweep reads from; the leftover samples sit after the header.
+	size_t firstSample = kBlockBytes / kBytesPerSample - _fftsPerBlock * fftSize;
+	for (size_t fft = 0; fft < _fftsPerBlock; ++fft)
+	{
+		std::span<const uint8_t> samples =
+			block.subspan((firstSample + fft * fftSize) * kBytesPerSample, fftSize * kBytesPerSample);
+		_fft.ComputePower(
+			std::span<const int8_t>(reinterpret_cast<const int8_t*>(samples.data()), samples.size()), _fftPower);
+		AppendKeptBins();
+	}
 }
 
-void SweepAssembler::FinishTuning()
+void SweepAssembler::AppendKeptBins()
 {
-	if (_tuningBlockCount == 0 || !_tuningHz || *_tuningHz < _lowHz)
+	auto fftSize = static_cast<std::ptrdiff_t>(_fft.Size());
+	// Offsets are from the tuned centre; negative ones are in the upper half of the FFT.
+	for (std::ptrdiff_t offset = -_keptHalfWidth; offset <= _keptHalfWidth; ++offset)
+	{
+		// The DC bins are left out rather than patched from a neighbour, which at coarse bins would copy a signal
+		// megahertz away. The step's other tuning covers them cleanly, 5 MHz from its own centre.
+		if (std::abs(offset) <= _dcHalfWidth)
+			_tuningPowersDbfs.push_back(std::numeric_limits<float>::quiet_NaN());
+		else
+			_tuningPowersDbfs.push_back(ToDbfs(_fftPower[static_cast<size_t>((offset + fftSize) % fftSize)]));
+	}
+}
+
+void SweepAssembler::FinishTuning(ISweepSink& sink)
+{
+	if (_tuningPowersDbfs.empty() || !_tuningHz || *_tuningHz < _grid.lowHz)
+	{
+		_tuningPowersDbfs.clear();
 		return;
+	}
 
 	auto fftSize = static_cast<std::ptrdiff_t>(_fft.Size());
-	auto firstBin = static_cast<std::ptrdiff_t>(
-		std::llround(static_cast<double>(*_tuningHz - _lowHz) / _sweep.binWidthHz));
-	// Where the tuned centre lands in the sweep, with the same bin alignment as hackrf_sweep. The header frequency is
+	auto firstBin =
+		static_cast<std::ptrdiff_t>(std::llround(static_cast<double>(*_tuningHz - _grid.lowHz) / _grid.binWidthHz));
+	// Where the tuned centre lands on the grid, with the same bin alignment as hackrf_sweep. The header frequency is
 	// the centre minus the sweep offset (3/8 of the rate).
-	std::ptrdiff_t centreBin = firstBin + fftSize - 1 - (fftSize * 5) / 8;
-	// A step's first tuning starts on a multiple of fftSize bins, its second a quarter of that later
-	std::vector<float>& trace = _sweep.tracesDbfs[firstBin % fftSize == 0 ? 0 : 1];
-	// The DC spike and its window leakage. The coarsest FFT can only spare the centre bin.
-	std::ptrdiff_t dcHalfWidth = std::min<std::ptrdiff_t>(1, fftSize / 4 - 1);
-	float blockCount = static_cast<float>(_tuningBlockCount);
-	auto powerAt = [&](std::ptrdiff_t offset)
-	{ return _tuningPowerSum[static_cast<size_t>((offset + fftSize) % fftSize)] / blockCount; };
+	std::ptrdiff_t centreColumn = firstBin + fftSize - 1 - (fftSize * 5) / 8;
 
-	// Everything the FFT saw, filter roll-off included. Offsets are from the tuned centre; negative ones are in the
-	// upper half of the FFT.
-	for (std::ptrdiff_t offset = -fftSize / 2; offset < fftSize / 2; ++offset)
-	{
-		std::ptrdiff_t sweepBin = centreBin + offset;
-		if (sweepBin < 0 || sweepBin >= static_cast<std::ptrdiff_t>(trace.size()))
-			continue;
-		// A DC bin copies the nearest clean bin on its side. Leaving it empty would cut a slit into the capture, and an
-		// average of both sides would fluctuate less than real bins, which reads as a raised line in the histogram.
-		std::ptrdiff_t source = offset;
-		if (std::abs(offset) <= dcHalfWidth)
-			source = offset < 0 ? -dcHalfWidth - 1 : dcHalfWidth + 1;
-		trace[static_cast<size_t>(sweepBin)] = ToDbfs(powerAt(source));
-	}
+	sink.OnTuning(TuningCapture{centreColumn - _keptHalfWidth, KeptBinCount(), _tuningPowersDbfs});
+	_tuningPowersDbfs.clear();
 }
 
 } // namespace rf

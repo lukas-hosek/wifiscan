@@ -8,15 +8,21 @@
 namespace rf
 {
 
-// Receives the sweeps of a running ISpectrumScanner
+// Receives the sweeps of a running ISpectrumScanner one tuning at a time, so no whole sweep of FFTs is ever buffered.
+// Every call comes from the scanner's streaming thread and must return quickly: the device keeps streaming meanwhile.
 class ISweepSink
 {
 public:
 	virtual ~ISweepSink() = default;
 
-	// Called once per completed sweep, on the scanner's streaming thread. It must return quickly: the device keeps
-	// streaming while it runs.
-	virtual void OnSweep(const Sweep& sweep) = 0;
+	// A pass over the range begins. The grid stays the same until the sweep is reconfigured.
+	virtual void OnSweepStarted(const SweepGrid& grid) = 0;
+
+	// One tuning of the current pass finished. The capture's data is only valid during the call.
+	virtual void OnTuning(const TuningCapture& capture) = 0;
+
+	// The current pass is complete. A pass cut short by StopSweep never gets this call.
+	virtual void OnSweepFinished() = 0;
 };
 
 // An SDR that sweeps a frequency range and reports power per bin.
@@ -44,7 +50,7 @@ public:
 
 	[[nodiscard]] virtual const DeviceLimits& GetLimits() const noexcept = 0;
 
-	// Configures the receiver and starts sweeping; each completed sweep goes to sink until StopSweep. The sink must
+	// Configures the receiver and starts sweeping; the sweeps stream into sink until StopSweep. The sink must
 	// outlive the sweep.
 	virtual bool StartSweep(const SweepSettings& sweep, const ReceiverSettings& receiver, ISweepSink& sink) = 0;
 

@@ -24,19 +24,23 @@ void PersistenceTexture::Colorize(const rf::PersistenceSnapshot& snapshot, Color
 	int columns = snapshot.columns;
 	_pixels.assign(static_cast<size_t>(columns) * kLevels, IM_COL32(0, 0, 0, 0));
 
-	// Log scale: a level hit in every sweep and one hit once in a while both stay visible
-	float norm = std::log1p(static_cast<float>(std::max(1, snapshot.sweepCount)));
 	for (int column = 0; column < columns; ++column)
 	{
-		const uint16_t* counts = snapshot.counts.data() + static_cast<size_t>(column) * kLevels;
+		// Log scale against the column's own hits: a level the spectrum sits at all the time and one it touches once
+		// in a while both stay visible. Per column, as the tunings overlap: some columns get twice the hits of others.
+		uint32_t columnHits = snapshot.columnHits[static_cast<size_t>(column)];
+		if (columnHits == 0)
+			continue;
+		float norm = std::log1p(static_cast<float>(columnHits));
+		const uint32_t* counts = snapshot.counts.data() + static_cast<size_t>(column) * kLevels;
 		for (int level = 0; level < kLevels; ++level)
 		{
 			// Blurred one level up and down, as in the design, so a signal jittering by a dB reads as one band
-			float value = 0.5f * counts[level];
+			float value = 0.5f * static_cast<float>(counts[level]);
 			if (level > 0)
-				value += 0.25f * counts[level - 1];
+				value += 0.25f * static_cast<float>(counts[level - 1]);
 			if (level + 1 < kLevels)
-				value += 0.25f * counts[level + 1];
+				value += 0.25f * static_cast<float>(counts[level + 1]);
 			if (value <= 0.0f)
 				continue;
 			float t = std::min(1.0f, std::log1p(value) / norm);
@@ -54,7 +58,8 @@ void PersistenceTexture::Update(const rf::PersistenceSnapshot& snapshot, Colorma
 	_colormap = colormap;
 	_uploaded = true;
 
-	if (snapshot.columns <= 0 || snapshot.counts.size() < static_cast<size_t>(snapshot.columns) * kLevels)
+	auto columns = static_cast<size_t>(snapshot.columns);
+	if (snapshot.columns <= 0 || snapshot.counts.size() < columns * kLevels || snapshot.columnHits.size() < columns)
 	{
 		_width = 0;
 		return;

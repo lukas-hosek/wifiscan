@@ -3,6 +3,7 @@
 #pragma once
 #include "Fft.hpp"
 #include "ISpectrumScanner.hpp"
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <span>
@@ -11,11 +12,17 @@
 namespace rf
 {
 
-// Turns the block stream of a HackRF sweep into whole-band sweeps, using the same bin selection as hackrf_sweep.
+// Turns the block stream of a HackRF sweep into per-tuning FFT captures on the sweep's bin grid.
 //
-// The device tunes step by step in interleaved mode: every 20 MHz step is captured as two tunings 5 MHz apart.
-// Unlike hackrf_sweep, which crops each tuning to two 5 MHz slices, the whole FFT is kept: the first tunings of all
-// steps tile one trace and the second tunings another, so neighbouring captures overlap.
+// The device tunes step by step in interleaved mode: every 20 MHz step is captured as two tunings 5 MHz apart, centred
+// 7.5 and 12.5 MHz above the step's start. FFT bins land on the grid with the same alignment as hackrf_sweep. Each FFT
+// keeps only the ±7.5 MHz the baseband filter passes flat, without its DC bins: beyond that the filter rolls off and
+// aliases fold back in, and the bin at ±10 MHz can't tell the two sides apart. The two tunings still cover the whole
+// step, each filling the other's DC gap.
+//
+// Nothing is averaged: every block is cut into as many FFTs as it holds, and each is passed on. Short bursts then keep
+// their full level instead of being averaged into the noise, and the persistence view shows how often each level
+// occurs.
 //
 // Holds no device handle, so it can also be driven with recorded or synthetic blocks.
 class SweepAssembler
@@ -27,35 +34,42 @@ public:
 
 	SweepAssembler(const SweepSettings& settings, uint32_t sampleRateHz);
 
-	// Decodes one transfer of whole blocks and hands every sweep it completes to sink
+	// Decodes one transfer of whole blocks and streams the tunings and sweep boundaries it completes to sink
 	void Feed(std::span<const uint8_t> transfer, ISweepSink& sink);
-
-	[[nodiscard]] size_t BinCount() const noexcept { return _sweep.tracesDbfs.front().size(); }
 
 private:
 	// The tuned frequency in Hz, or nullopt when the block has no header (hackrf_sweep skips those too)
 	[[nodiscard]] static std::optional<uint64_t> HeaderFrequencyOf(std::span<const uint8_t> block);
 
-	// Adds the power spectrum of the block's last fftSize samples: the earlier ones may still carry the retune.
-	void AccumulateBlock(std::span<const uint8_t> block);
+	// Appends the power spectra of all FFTs the block holds to the current tuning
+	void CaptureBlock(std::span<const uint8_t> block);
 
-	// Writes the current tuning's spectrum, averaged over its blocks, into its trace
-	void FinishTuning();
+	// Appends the kept bins of _fftPower to the current tuning in ascending frequency, NaN for the DC bins
+	void AppendKeptBins();
 
-	// Marks every bin of the sweep as not captured yet
-	void ClearSweep();
+	// Bins of each FFT passed on: the centre and _keptHalfWidth either side
+	[[nodiscard]] int KeptBinCount() const noexcept { return static_cast<int>(2 * _keptHalfWidth + 1); }
 
-	uint64_t _lowHz;
+	// Hands the current tuning's FFTs to sink and starts an empty one
+	void FinishTuning(ISweepSink& sink);
+
+	SweepGrid _grid;
 	WindowedFft _fft;
-	// Scratch for one block's FFT
-	std::vector<float> _blockPower;
-	// Linear power summed over the blocks of the current tuning, which a dwell of more than one block repeats
-	std::vector<float> _tuningPowerSum;
-	int _tuningBlockCount{0};
+	// FFTs that fit side by side in a block's samples after the header. All of them are usable: the firmware discards
+	// two blocks' worth of samples after every block and retunes during that gap (usb_api_sweep.c), so a block holds
+	// no retune transient, whatever hackrf_sweep's use of only its last fftSize samples suggests.
+	size_t _fftsPerBlock;
+	// Scratch for one FFT, in FFT order
+	std::vector<float> _fftPower;
+	// Bins either side of the centre that lie within the sweep offset (±7.5 MHz), which the baseband filter passes flat
+	std::ptrdiff_t _keptHalfWidth;
+	// Bins either side of the centre that carry the DC spike
+	std::ptrdiff_t _dcHalfWidth;
+	// The kept bins of every FFT of the current tuning in dBFS, back to back, each FFT in ascending frequency
+	std::vector<float> _tuningPowersDbfs;
 	std::optional<uint64_t> _tuningHz;
 	// Data before the first pass over the range's start is a partial sweep and is dropped
 	bool _sweepStarted{false};
-	Sweep _sweep;
 };
 
 } // namespace rf

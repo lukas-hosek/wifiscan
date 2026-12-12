@@ -103,7 +103,9 @@ private:
 		int historySweeps{0};
 	};
 
-	void OnSweep(const Sweep& sweep) override;
+	void OnSweepStarted(const SweepGrid& grid) override;
+	void OnTuning(const TuningCapture& capture) override;
+	void OnSweepFinished() override;
 
 	void ControlLoop(std::stop_token stopToken);
 	// One pass bringing the device in line with the desired state

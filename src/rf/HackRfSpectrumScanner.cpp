@@ -33,6 +33,9 @@ constexpr std::array<uint32_t, 16> kBasebandFiltersHz{1'750'000, 2'500'000, 3'50
 // 4 gives 5 MHz bins, 644 about 31 kHz; hackrf_sweep goes down to 8180 (2.4 kHz), but the persistence view caps
 // the bin count long before that.
 constexpr std::array<int, 8> kFftSizes{4, 12, 20, 44, 84, 164, 324, 644};
+constexpr bool IsOddMultipleOf4(int fftSize) { return fftSize % 8 == 4; }
+static_assert(std::ranges::all_of(kFftSizes, IsOddMultipleOf4),
+	"SweepAssembler places FFT bins on the sweep grid exactly only for odd multiples of 4");
 
 // Dwell per step in blocks: hackrf_init_sweep takes a whole number of BYTES_PER_BLOCK per step, so the dwell grows
 // in blocks of SAMPLES_PER_BLOCK samples (0.41 ms at 20 Msps).

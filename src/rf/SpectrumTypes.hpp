@@ -2,11 +2,10 @@
 // wifiscan - copyright (c) 2026 Lukas Hosek
 #pragma once
 #include "wifi/ChannelPlan.hpp"
-#include <array>
+#include <cstddef>
 #include <cstdint>
 #include <span>
 #include <string>
-#include <vector>
 
 namespace rf
 {
@@ -86,17 +85,26 @@ struct DeviceLimits
 	std::span<const int> blocksPerStepStops;
 };
 
-// One completed pass over the whole sweep range: power per bin, from lowHz upwards
-struct Sweep
+// The bin grid every tuning of a sweep is placed on: columnCount bins of binWidthHz, from lowHz upwards
+struct SweepGrid
 {
-	// A pass captures the range twice, through tunings offset from each other. The captures are kept apart, not
-	// merged, so the persistence view shows how they overlap.
-	static constexpr size_t kTraceCount = 2;
-
 	uint64_t lowHz{0};
 	double binWidthHz{0.0};
-	// All traces have the same size. NaN where no tuning delivered data in this pass.
-	std::array<std::vector<float>, kTraceCount> tracesDbfs;
+	int columnCount{0};
+
+	bool operator==(const SweepGrid&) const = default;
+};
+
+// Every FFT one tuning captured, placed on the sweep's grid. The tunings of a pass overlap, so a grid column can be
+// covered by FFTs of more than one tuning.
+struct TuningCapture
+{
+	// Grid column of each FFT's lowest bin. It can lie outside the grid; the bins beyond the grid's edges are dropped.
+	std::ptrdiff_t firstColumn{0};
+	int binsPerFft{0};
+	// fftCount × binsPerFft powers in dBFS, each FFT from its lowest frequency upwards. NaN where a bin carries no
+	// usable data (the tuning's DC); another tuning covers that column.
+	std::span<const float> powersDbfs;
 };
 
 } // namespace rf

@@ -152,9 +152,13 @@ SessionStatus SweepSession::GetStatus() const
 	return _status;
 }
 
-void SweepSession::OnSweep(const Sweep& sweep)
+void SweepSession::OnSweepStarted(const SweepGrid& grid) { _persistence.OnSweepStarted(grid); }
+
+void SweepSession::OnTuning(const TuningCapture& capture) { _persistence.OnTuning(capture); }
+
+void SweepSession::OnSweepFinished()
 {
-	_persistence.OnSweep(sweep);
+	_persistence.OnSweepFinished();
 	_onChange();
 }
 
