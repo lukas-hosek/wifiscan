@@ -73,8 +73,9 @@ cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DWIFISCAN_ENABLE_GUI=OFF
 # If you already cloned without --recurse-submodules
 git submodule update --init --recursive
 
-# Configure with debug symbols and compile commands for tooling
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+# Configure optimised, with debug symbols and compile commands for tooling
+# (at -O0 the HackRF FFTs alone take most of a core)
+cmake -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
 
 # Build
 cmake --build build -j$(nproc)

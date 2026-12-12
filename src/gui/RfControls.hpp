@@ -2,6 +2,12 @@
 // wifiscan - copyright (c) 2026 Lukas Hosek
 #pragma once
 #include "RfDisplaySettings.hpp"
+#include "controls/Checkbox.hpp"
+#include "controls/ComboBox.hpp"
+#include "controls/KeyGroup.hpp"
+#include "controls/Popover.hpp"
+#include "controls/PushButton.hpp"
+#include "controls/StopSlider.hpp"
 #include "rf/SweepSession.hpp"
 #include <array>
 #include <imgui.h>
@@ -16,32 +22,35 @@ namespace gui
 class RfControls
 {
 public:
-	explicit RfControls(rf::SweepSession& session) : _session(session) {}
+	explicit RfControls(rf::SweepSession& session);
 
 	// Status dot and device name, centred within [min, max] (screen px) of the toolbar line
 	void RenderStatus(ImVec2 min, ImVec2 max);
 
-	// Width of the run toggle and the cog with the gap between them, in the current font
-	[[nodiscard]] float ButtonsWidth() const;
+	// Width of the trough holding the run toggle and the cog, in the current font
+	[[nodiscard]] float ButtonsWidth() const { return _sweepKeys.Width(); }
 
 	// The run toggle and the cog at the cursor, on one line, and the settings popover when the cog opened it
 	void RenderButtons(wifi::Band band);
 
 	// As of the last frame
-	[[nodiscard]] bool IsPopoverOpen() const noexcept { return _popoverOpen; }
+	[[nodiscard]] bool IsPopoverOpen() const noexcept { return _popover.IsOpen(); }
 
 	[[nodiscard]] const RfDisplaySettings& Display(wifi::Band band) const;
 
 private:
-	// A round toolbar button as tall as the toggles: filled with the accent colour when on. Returns true when
-	// clicked; centre receives its centre for the icon.
-	static bool RoundButton(const char* id, bool on, ImVec2& centre);
+	// The keys of _sweepKeys
+	enum SweepKey : size_t
+	{
+		RunKey,
+		SettingsKey,
+	};
+
 	static void DrawRunIcon(ImDrawList* draw, ImVec2 centre, ImU32 color);
 	static void DrawCogIcon(ImDrawList* draw, ImVec2 centre, ImU32 color);
 
-	void RenderPopover(wifi::Band band, ImVec2 cogCentre, float cogRadius);
 	// The popover edits copies of the band's settings and hands them to the session when they changed
-	void RenderPopoverBody(wifi::Band band, ImVec2 cogCentre);
+	void RenderPopoverBody(wifi::Band band);
 	void RenderPopoverHeader(const rf::SessionStatus& status);
 	void RenderReceiverSection(rf::ReceiverSettings& receiver);
 	void RenderSweepSection(wifi::Band band, rf::SweepResolution& resolution);
@@ -56,7 +65,21 @@ private:
 
 	rf::SweepSession& _session;
 	std::array<RfDisplaySettings, 3> _display{};
-	bool _popoverOpen{false};
+
+	controls::KeyGroup _sweepKeys;
+	controls::Popover _popover;
+	controls::Checkbox _rfAmp{"rfamp"};
+	controls::StopSlider _lnaGain{"lna"};
+	controls::StopSlider _vgaGain{"vga"};
+	controls::ComboBox _basebandFilter{"bbfilter"};
+	controls::Checkbox _antennaPower{"antennapower"};
+	controls::StopSlider _dwell{"dwell", true};
+	controls::ComboBox _binWidth{"rbw"};
+	controls::StopSlider _history{"history"};
+	controls::ComboBox _colormap{"colormap"};
+	controls::StopSlider _dbfsOffset{"dbfsoffset"};
+	controls::PushButton _defaults{"Defaults"};
+
 	// The device's name as last seen, so the toolbar keeps it while the device is closed
 	std::string _boardName{"HackRF"};
 };

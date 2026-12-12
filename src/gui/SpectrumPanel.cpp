@@ -3,11 +3,11 @@
 #include "SpectrumPanel.hpp"
 #include "Fonts.hpp"
 #include "ImGuiExtras.hpp"
+#include "controls/SegmentedControl.hpp"
 #include <algorithm>
 #include <array>
 #include <imgui.h>
 #include <optional>
-#include <span>
 
 namespace gui
 {
@@ -60,6 +60,10 @@ void SpectrumPanel::SyncRfSession()
 }
 #endif
 
+std::span<const char* const> SpectrumPanel::BandLabels() { return kBandLabels; }
+
+std::span<const char* const> SpectrumPanel::ModeLabels() { return kModeLabels; }
+
 wifi::Band SpectrumPanel::ActiveBand() const { return wifi::kSupportedBands[static_cast<size_t>(_activeBandIndex)]; }
 
 uint32_t SpectrumPanel::DisabledModes() const
@@ -105,11 +109,10 @@ void SpectrumPanel::RenderToolbar()
 {
 	// Also sizes the right-aligned mode toggle's width below, so both must be measured in this font.
 	fonts::ScopedFont font(fonts::FontStyle::Regular, fonts::kLargeSize);
-	SegmentedControl("##band", std::span<const char* const>{kBandLabels}, _activeBandIndex);
+	_bandToggle.Render(_activeBandIndex);
 
 	// The mode toggle sits at the right edge of the panel, in Spectrum+RF with the run toggle and cog left of it.
-	float modeWidth = SegmentedControlWidth(std::span<const char* const>{kModeLabels});
-	float rightGroupWidth = modeWidth;
+	float rightGroupWidth = _modeToggle.Width();
 #ifdef WIFISCAN_RF
 	float gap = kToolbarGap * DpiScale();
 	if (IsRfMode())
@@ -123,19 +126,19 @@ void SpectrumPanel::RenderToolbar()
 	{
 		// The device status is centred in the space between the band toggle and the right group.
 		ImVec2 lineStart = ImGui::GetCursorScreenPos();
-		float height = SegmentedControlHeight();
+		float height = controls::SegmentedControl::Height();
 		_rfControls.RenderStatus(
 			ImVec2(lineStart.x + gap, lineStart.y), ImVec2(lineStart.x + freeWidth - gap, lineStart.y + height));
 		ImGui::SetCursorPosX(ImGui::GetCursorPosX() + freeWidth);
 		_rfControls.RenderButtons(ActiveBand());
 		ImGui::SameLine(0.0f, gap);
-		SegmentedControl("##mode", std::span<const char* const>{kModeLabels}, _modeIndex, DisabledModes());
+		_modeToggle.Render(_modeIndex, DisabledModes());
 		return;
 	}
 #endif
 
 	ImGui::SetCursorPosX(ImGui::GetCursorPosX() + freeWidth);
-	SegmentedControl("##mode", std::span<const char* const>{kModeLabels}, _modeIndex, DisabledModes());
+	_modeToggle.Render(_modeIndex, DisabledModes());
 }
 
 bool SpectrumPanel::FollowSelection(const std::vector<wifi::Network>& networks, const std::string& selectedBssid)

@@ -31,8 +31,6 @@ enum class UiColor
 	SignalWeakText,
 	// ImGui chrome: surfaces, borders, and selection states
 	Surface,
-	SurfaceHover,
-	SurfaceActive,
 	// Transparent base table row (inherits window bg) and 2% white alt stripe
 	RowBg,
 	SurfaceAlt,
@@ -53,6 +51,35 @@ enum class UiColor
 	RfLimitEdge,
 	// Popover windows such as the HackRF settings
 	PopoverBg,
+	// Bevelled controls, lit from the top left. A well (trough, slider, combo, checkbox) is sunk into the surface: its
+	// shadow edge is top/left, its highlight bottom/right.
+	WellFill,
+	WellShadow,
+	WellHighlight,
+	// A key (segment, icon toggle, push button) is raised: highlight top/left, shadow bottom/right. Held or latched on,
+	// it sinks into the well and its edges swap.
+	KeyFace,
+	KeyFaceHover,
+	KeyFaceHeld,
+	KeyFaceOn,
+	KeyFaceOnHover,
+	KeyHighlight,
+	KeyHighlightHover,
+	KeyShadow,
+	// The bottom/right edge of a key latched on
+	KeyOnHighlight,
+	// The darkest line: a standalone key's ring, a held key's top/left, frame borders and the dark half of a rule
+	Outline,
+	// Labels of keys latched on, and check marks
+	AccentText,
+	AccentTextHover,
+	// The slider grab's bottom/right edge; its top/left is AccentTextHover
+	GrabShadow,
+	SliderTick,
+	// The popover's inner top/left edge
+	PopoverHighlight,
+	ScrollbarGrab,
+	ScrollbarGrabHover,
 };
 
 [[nodiscard]] ImU32 Color(UiColor element);

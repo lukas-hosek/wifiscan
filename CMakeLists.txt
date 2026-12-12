@@ -14,8 +14,9 @@ file(CREATE_LINK
 	SYMBOLIC
 )
 
+# Optimised by default: at -O0 the HackRF FFTs alone take most of a core. Debug info stays for gdb.
 if(NOT CMAKE_BUILD_TYPE)
-	set(CMAKE_BUILD_TYPE Debug)
+	set(CMAKE_BUILD_TYPE RelWithDebInfo)
 endif()
 
 option(WIFISCAN_ENABLE_GUI "Build the ImGui graphical UI (--gui)" ON)
@@ -80,6 +81,8 @@ if(WIFISCAN_ENABLE_GUI)
 		third_party/imgui/backends
 	)
 	target_link_libraries(imgui PUBLIC PkgConfig::GLFW OpenGL::GL)
+	# ImVec2/ImVec4 arithmetic operators, for the custom controls
+	target_compile_definitions(imgui PUBLIC IMGUI_DEFINE_MATH_OPERATORS)
 
 	# JetBrains Mono is compiled into the binary so the GUI needs no font files at runtime.
 	set(WIFISCAN_FONT_DIR ${CMAKE_SOURCE_DIR}/third_party/fonts/JetBrainsMono)
@@ -102,6 +105,15 @@ if(WIFISCAN_ENABLE_GUI)
 		src/gui/Fonts.cpp
 		${WIFISCAN_EMBEDDED_FONTS_CPP}
 		src/gui/ImGuiExtras.cpp
+		src/gui/controls/Bevel.cpp
+		src/gui/controls/KeyGroup.cpp
+		src/gui/controls/SegmentedControl.cpp
+		src/gui/controls/PushButton.cpp
+		src/gui/controls/Checkbox.cpp
+		src/gui/controls/StopSlider.cpp
+		src/gui/controls/ComboBox.cpp
+		src/gui/controls/Popover.cpp
+		src/gui/controls/EtchedPanel.cpp
 		src/gui/StatusBarPanel.cpp
 		src/gui/NetworkTablePanel.cpp
 		src/gui/BandAxis.cpp

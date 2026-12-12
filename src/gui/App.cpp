@@ -3,6 +3,8 @@
 #include "App.hpp"
 #include "Fonts.hpp"
 #include "Theme.hpp"
+#include "controls/EtchedPanel.hpp"
+#include "utils/StopTokenSleep.hpp"
 #include <GLFW/glfw3.h>
 #include <chrono>
 #include <cmath>
@@ -23,7 +25,9 @@ static std::string FormatTime(std::chrono::steady_clock::time_point timePoint)
 {
 	auto wallTime = std::chrono::system_clock::now() + (timePoint - std::chrono::steady_clock::now());
 	auto timet = std::chrono::system_clock::to_time_t(wallTime);
-	struct tm localTime{};
+	struct tm localTime
+	{
+	};
 	localtime_r(&timet, &localTime);
 	return fmt::format("{:02d}:{:02d}:{:02d}", localTime.tm_hour, localTime.tm_min, localTime.tm_sec);
 }
@@ -72,7 +76,8 @@ void App::ScanLoop(std::stop_token stopToken)
 		// Wake the render loop. glfwPostEmptyEvent is documented thread-safe.
 		glfwPostEmptyEvent();
 
-		_scanner.TriggerScan(stopToken);
+		if (!_scanner.TriggerScan(stopToken))
+			utils::SleepUnlessStopped(stopToken, wifi::IScanner::kTriggerRetryDelay);
 	}
 }
 
@@ -133,9 +138,9 @@ void App::Run()
 		c[ImGuiCol_TableBorderLight] = tv(theme::UiColor::Border);
 		c[ImGuiCol_TableBorderStrong] = tv(theme::UiColor::BorderStrong);
 		c[ImGuiCol_Separator] = tv(theme::UiColor::Border);
-		c[ImGuiCol_Button] = tv(theme::UiColor::Surface);
-		c[ImGuiCol_ButtonHovered] = tv(theme::UiColor::SurfaceHover);
-		c[ImGuiCol_ButtonActive] = tv(theme::UiColor::SurfaceActive);
+		c[ImGuiCol_ScrollbarGrab] = tv(theme::UiColor::ScrollbarGrab);
+		c[ImGuiCol_ScrollbarGrabHovered] = tv(theme::UiColor::ScrollbarGrabHover);
+		c[ImGuiCol_ScrollbarGrabActive] = tv(theme::UiColor::ScrollbarGrabHover);
 		c[ImGuiCol_Header] = tv(theme::UiColor::SelectionBg);
 		c[ImGuiCol_HeaderHovered] = tv(theme::UiColor::SelectionBgHover);
 		c[ImGuiCol_HeaderActive] = tv(theme::UiColor::SelectionBgActive);
@@ -145,6 +150,8 @@ void App::Run()
 	// font system rerasterizes the embedded fonts at the scaled size. Panels read
 	// style.FontScaleDpi for their own pixel constants.
 	ImGuiStyle& style = ImGui::GetStyle();
+	// The design's scrollbar grab: corners as round as a key's, rather than ImGui's capsule
+	style.ScrollbarRounding = 5.0f;
 	style.ScaleAllSizes(dpiScale);
 	style.FontSizeBase = fonts::kBodySize;
 	style.FontScaleDpi = dpiScale;
@@ -242,14 +249,16 @@ void App::RenderFrame()
 
 		std::string selectionBefore = _selectedBssid;
 
-		ImGui::BeginChild("spectrum", ImVec2(0, spectrumH), true);
-		_spectrumPanel.Render(networks, _selectedBssid);
-		ImGui::EndChild();
-
-		// Negative height = fill what is left minus the status reserve, so rounding can't push the status bar out.
-		ImGui::BeginChild("table", ImVec2(0, -statusReserve), true);
-		_networkTablePanel.Render(networks, _selectedBssid);
-		ImGui::EndChild();
+		{
+			controls::EtchedPanel pane("spectrum", ImVec2(0, spectrumH));
+			_spectrumPanel.Render(networks, _selectedBssid);
+		}
+		{
+			// Negative height = fill what is left minus the status reserve, so rounding can't push the status bar
+			// out.
+			controls::EtchedPanel pane("table", ImVec2(0, -statusReserve));
+			_networkTablePanel.Render(networks, _selectedBssid);
+		}
 
 		// The spectrum renders before the table, so it only sees a selection made in the table on the next frame.
 		// The loop sleeps until the next event, so ask for that frame now instead of waiting up to 250 ms.

@@ -2,6 +2,7 @@
 // wifiscan - copyright (c) 2026 Lukas Hosek
 #pragma once
 #include "Network.hpp"
+#include <chrono>
 #include <stop_token>
 #include <string>
 #include <vector>
@@ -19,8 +20,13 @@ public:
 
 	// Asks the kernel to perform a fresh active scan and blocks until it
 	// completes, is aborted, times out, or the stop token is cancelled.
-	// Returns true if the kernel signalled a successful scan.
+	// Returns true if the kernel signalled a successful scan. A refused trigger
+	// (EPERM when unprivileged, a downed interface) returns false at once.
 	virtual bool TriggerScan(std::stop_token stopToken) = 0;
+
+	// How long a scan loop pauses after a failed trigger: retrying at once
+	// would spin a core and redraw the UI on every pass.
+	static constexpr std::chrono::milliseconds kTriggerRetryDelay{250};
 
 	// Returns the wireless interface name this scanner is bound to (e.g.
 	// "wlp3s0")

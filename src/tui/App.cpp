@@ -2,6 +2,7 @@
 // wifiscan - copyright (c) 2026 Lukas Hosek
 #include "App.hpp"
 #include "Theme.hpp"
+#include "utils/StopTokenSleep.hpp"
 #include <chrono>
 #include <ctime>
 #include <fmt/format.h>
@@ -56,7 +57,8 @@ void App::ScanLoop(std::stop_token stopToken)
 		// pushes into an unsynchronized buffer and data-races the render thread.
 		_screen.Post(ftxui::Event::Custom);
 
-		_scanner.TriggerScan(stopToken);
+		if (!_scanner.TriggerScan(stopToken))
+			utils::SleepUnlessStopped(stopToken, wifi::IScanner::kTriggerRetryDelay);
 	}
 }
 

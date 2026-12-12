@@ -3,9 +3,11 @@
 #pragma once
 #include "LanesView.hpp"
 #include "SpectrumView.hpp"
+#include "controls/SegmentedControl.hpp"
 #include "wifi/ChannelPlan.hpp"
 #include "wifi/Network.hpp"
 #include <cstdint>
+#include <span>
 #include <string>
 #include <vector>
 #ifdef WIFISCAN_RF
@@ -43,6 +45,11 @@ private:
 		Lanes
 	};
 
+	// The toggles' labels: the band toggle's in the order of wifi::kSupportedBands, the mode toggle's in the order of
+	// DisplayMode
+	[[nodiscard]] static std::span<const char* const> BandLabels();
+	[[nodiscard]] static std::span<const char* const> ModeLabels();
+
 	// Tab / Shift+Tab cycle the band, M cycles the mode (global shortcuts).
 	void HandleKeyboard();
 	void RenderToolbar();
@@ -76,6 +83,9 @@ private:
 	// The selection as of the end of the last frame. Changes made by this panel's own views are already in it,
 	// so only changes from elsewhere are followed.
 	std::string _lastSeenSelection;
+
+	controls::SegmentedControl _bandToggle{"band", BandLabels()};
+	controls::SegmentedControl _modeToggle{"mode", ModeLabels()};
 
 	SpectrumView _spectrumView;
 	LanesView _lanesView;
