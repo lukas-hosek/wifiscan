@@ -1,6 +1,7 @@
 # wifiscan
 
 A small Linux ImGui & terminal app that scans for nearby WiFi networks and displays them in a spectrum & list view.
+Optional  [HackRF](https://greatscottgadgets.com/hackrf/) support for real-time spectrum view.
 
 <img width="1877" height="1380" alt="image" src="https://github.com/user-attachments/assets/8a6f2d9c-b03a-49cd-834e-b97f67bfd334" />
 
@@ -26,6 +27,14 @@ sudo wifiscan --tui
 sudo wifiscan --non-interactive
 ```
 
+## HackRF
+
+Wifiscan can be optionally built with HackRF support. With a HackRF plugged in, the GUI's **Spectrum+RF** mode draws a persistence heat map of the received power behind the access points.
+
+- The HackRF needs firmware 2023.01.1 or newer for sweep mode. Check it with `hackrf_info` (`sudo apt install hackrf`), update it with `hackrf_spiflash -w hackrf_one_usb.bin` from a [HackRF release](https://github.com/greatscottgadgets/hackrf/releases).
+- The device is opened only while Spectrum+RF is shown, so other programs can use it the rest of the time.
+- Without root, your user needs access to the USB device: the udev rules installed with libhackrf give it to the `plugdev` group.
+
 ## Requirements
 
 - GCC 12+ (C++20)
@@ -33,11 +42,12 @@ sudo wifiscan --non-interactive
 - libnl: `sudo apt install libnl-3-dev libnl-genl-3-dev`
 - Root / `CAP_NET_ADMIN` to read scan results
 - For the ImGui mode (built by default): GLFW + OpenGL — `sudo apt install libglfw3-dev`. Disable with `-DWIFISCAN_ENABLE_GUI=OFF` for a terminal-only build with no graphics dependencies.
+- For HackRF support (built by default with the GUI): libhackrf — `sudo apt install libhackrf-dev`. Disable with `-DWIFISCAN_ENABLE_RF=OFF` to build without it.
 
 ## Install
 
 ```bash
-# Clone with submodules (includes FTXUI, fmt and ImGui)
+# Clone with submodules (includes FTXUI, fmt, ImGui and PocketFFT)
 git clone --recurse-submodules https://github.com/lukas-hosek/wifiscan.git
 cd wifiscan
 
@@ -45,6 +55,16 @@ cd wifiscan
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build -j$(nproc)
 sudo cmake --install build
+```
+
+Optional parts are switched off at configure time:
+
+```bash
+# GUI without HackRF support (no libhackrf needed)
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DWIFISCAN_ENABLE_RF=OFF
+
+# Terminal only: no GUI and no HackRF (no GLFW, OpenGL or libhackrf needed)
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DWIFISCAN_ENABLE_GUI=OFF
 ```
 
 ## Development build
