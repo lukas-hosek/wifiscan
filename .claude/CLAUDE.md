@@ -34,21 +34,26 @@ Linux WiFi scanner in C++20. It scans through nl80211 (libnl) and has three fron
 - App pattern: a background `std::jthread` ScanLoop fills a mutex-guarded `_networks` snapshot and the main thread renders it. The jthread member is declared last so it is destroyed first
 - RF threading: the render thread only sets the desired state on `SweepSession` and copies snapshots. The session's control jthread makes every device call (open/close, start/stop, settings) by reconciling that desired state. libhackrf's USB thread feeds `SweepAssembler`, which streams each tuning's FFTs into `PersistenceHistogram`
 
-## imgui-bevel
-- imgui-bevel is actively developed here, in `third_party/imgui-bevel` (a git subtree of github.com/lukas-hosek/imgui-bevel). Change it freely whenever wifiscan needs a new control, a fix or a new look, and commit it like any wifiscan file
-- Keep it free of wifiscan: no wifiscan includes, names or examples. Its target can't see `src/`, so the build catches a stray include. Its files have their own header (`// imgui-bevel - copyright (c) 2026 Lukas Hosek`) and follow the same coding guidelines. Generic additions (a new control, a new theme) go there; how wifiscan uses them goes in `src/gui/`
-- Navy is wifiscan's palette: after a change to Navy, the controls' metrics or the fonts, wifiscan must look the same unless the change is meant to alter it
-- It has its own CLAUDE.md, `third_party/imgui-bevel/.claude/CLAUDE.md`: read it before working on the library
-- The demo, built on its own in the library's build dir: `cmake -S third_party/imgui-bevel -B third_party/imgui-bevel/build && cmake --build third_party/imgui-bevel/build -j$(nproc)` gives `third_party/imgui-bevel/build/demo/imgui_bevel_demo`. The library's own gui-test skill (`third_party/imgui-bevel/.claude/skills/gui-test`) drives it
-- Publish only when the user asks: `git subtree push --prefix=third_party/imgui-bevel git@github.com:lukas-hosek/imgui-bevel.git wifiscan`. Then `wifiscan` is merged into `main` in imgui-bevel, through a pull request or directly, as the user says
-- Bring in changes made elsewhere: `git subtree pull --prefix=third_party/imgui-bevel git@github.com:lukas-hosek/imgui-bevel.git main`
-- Never use `--squash` on this prefix: `subtree split` and `push` rely on the full history
-
 ## GUI design artifacts
 - The GUI's design lives in the claude.ai Design canvas "wifiscan GUI": https://claude.ai/artifact/NqkcELVnj6mUZs4Jo9tct5 (slug `b0de7ca1-b877-4c27-be31-ac987cfcf076`)
 - Its one page, "Current state", mocks up the main window (Spectrum and Lanes views) and the HackRF mode's plates (the persistence view, the settings popover open), and has the theme palette, the typography and notes on how the GUI behaves
 - The UI elements are designed in a separate artifact: the claude.ai Design System "imgui-bevel", https://claude.ai/artifact/N2LaX7UvqztMoBiP9RSoWe (slug `aa3fb890-278e-4d7f-968a-ef03dbdc9d97`). It has every bevelled control in every state, both themes and the typography rules. Use it to design or change a control; the canvas shows the controls only as they sit in wifiscan's screens
 - The user may ask to bring either up to date with the code, or to use them as the reference when designing the GUI for a new feature
+
+## imgui-bevel
+
+`imgui-bevel` is a library of UI elements with a uniform look. It is used for all UI controls of the gui mode.
+
+- imgui-bevel is actively developed here, in `third_party/imgui-bevel` (a git subtree of github.com/lukas-hosek/imgui-bevel). Change it freely whenever wifiscan needs a new control, a fix or a new look, and commit it like any wifiscan file
+- Reuse code! Whenever a new UI element is developed, and it's not a bespoke one-off type of element, add it into imgui-bevel, make it generic and prepare it for reuse.
+- Keep it free of wifiscan: no wifiscan includes, names or examples. Its target can't see `src/`, so the build catches a stray include. Its files have their own header (`// imgui-bevel - copyright (c) 2026 Lukas Hosek`) and follow the same coding guidelines. Generic additions (a new control, a new theme) go there; how wifiscan uses them goes in `src/gui/`
+- Navy is wifiscan's palette: after a change to Navy, the controls' metrics or the fonts, wifiscan must look the same unless the change is meant to alter it
+- It has its own CLAUDE.md, `third_party/imgui-bevel/.claude/CLAUDE.md`: read it before working on the library
+- `imgui-bevel` has its own demo app, built on its own in the library's build dir: `cmake -S third_party/imgui-bevel -B third_party/imgui-bevel/build && cmake --build third_party/imgui-bevel/build -j$(nproc)` gives `third_party/imgui-bevel/build/demo/imgui_bevel_demo`. The library's own gui-test skill (`third_party/imgui-bevel/.claude/skills/gui-test`) drives it
+- Publish only when the user asks: `git subtree push --prefix=third_party/imgui-bevel git@github.com:lukas-hosek/imgui-bevel.git wifiscan`. Then `wifiscan` is merged into `main` in imgui-bevel, through a pull request or directly, as the user says
+- Bring in changes made elsewhere: `git subtree pull --prefix=third_party/imgui-bevel git@github.com:lukas-hosek/imgui-bevel.git main`
+- Never use `--squash` on this prefix: `subtree split` and `push` rely on the full history
+
 
 ## Coding guidelines
 - Write human-readable, self-explaining code.
