@@ -2,16 +2,16 @@
 // wifiscan - copyright (c) 2026 Lukas Hosek
 #pragma once
 #include "RfDisplaySettings.hpp"
-#include "controls/Checkbox.hpp"
-#include "controls/ComboBox.hpp"
-#include "controls/KeyGroup.hpp"
-#include "controls/Popover.hpp"
-#include "controls/PushButton.hpp"
-#include "controls/StopSlider.hpp"
 #include "rf/SweepSession.hpp"
 #include "utils/RateMeter.hpp"
 #include <array>
 #include <imgui.h>
+#include <imgui_bevel/Checkbox.hpp>
+#include <imgui_bevel/ComboBox.hpp>
+#include <imgui_bevel/KeyGroup.hpp>
+#include <imgui_bevel/Popover.hpp>
+#include <imgui_bevel/PushButton.hpp>
+#include <imgui_bevel/StopSlider.hpp>
 #include <string>
 
 namespace gui
@@ -71,19 +71,19 @@ private:
 	rf::SweepSession& _session;
 	std::array<RfDisplaySettings, 3> _display{};
 
-	controls::KeyGroup _sweepKeys;
-	controls::Popover _popover;
-	controls::Checkbox _rfAmp{"rfamp"};
-	controls::StopSlider _lnaGain{"lna"};
-	controls::StopSlider _vgaGain{"vga"};
-	controls::ComboBox _basebandFilter{"bbfilter"};
-	controls::Checkbox _antennaPower{"antennapower"};
-	controls::StopSlider _dwell{"dwell", true};
-	controls::ComboBox _binWidth{"rbw"};
-	controls::StopSlider _history{"history"};
-	controls::ComboBox _colormap{"colormap"};
-	controls::StopSlider _dbfsOffset{"dbfsoffset"};
-	controls::PushButton _defaults{"Defaults"};
+	bevel::KeyGroup _sweepKeys;
+	bevel::Popover _popover;
+	bevel::Checkbox _rfAmp{"rfamp"};
+	bevel::StopSlider _lnaGain{"lna"};
+	bevel::StopSlider _vgaGain{"vga"};
+	bevel::ComboBox _basebandFilter{"bbfilter"};
+	bevel::Checkbox _antennaPower{"antennapower"};
+	bevel::StopSlider _dwell{"dwell", true};
+	bevel::ComboBox _binWidth{"rbw"};
+	bevel::StopSlider _history{"history"};
+	bevel::ComboBox _colormap{"colormap"};
+	bevel::StopSlider _dbfsOffset{"dbfsoffset"};
+	bevel::PushButton _defaults{"Defaults"};
 
 	// The whole process's CPU time, fed every frame
 	utils::RateMeter _processCpu;

@@ -256,8 +256,6 @@ void RfControls::RenderButtons(wifi::Band band)
 
 void RfControls::RenderPopoverBody(wifi::Band band)
 {
-	fonts::ScopedFont font(fonts::FontStyle::Regular, fonts::kBodySize);
-
 	rf::SessionStatus status = _session.GetStatus();
 	const rf::BandSettings before = _session.GetBandSettings(band);
 	rf::BandSettings settings = before;
@@ -265,13 +263,13 @@ void RfControls::RenderPopoverBody(wifi::Band band)
 	float sweepsPerSecond = status.state == rf::DeviceState::Sweeping ? _session.SweepsPerSecond() : 0.0f;
 
 	RenderPopoverHeader(status);
-	controls::Popover::Rule();
+	bevel::Popover::Rule();
 	RenderReceiverSection(settings.receiver);
-	controls::Popover::Rule();
+	bevel::Popover::Rule();
 	RenderSweepSection(band, settings.resolution);
-	controls::Popover::Rule();
+	bevel::Popover::Rule();
 	RenderDisplaySection(settings, display, sweepsPerSecond);
-	controls::Popover::Rule();
+	bevel::Popover::Rule();
 	RenderPopoverFooter(band, settings, display, sweepsPerSecond);
 
 	if (settings != before)
@@ -320,7 +318,7 @@ void RfControls::RenderPopoverHeader(const rf::SessionStatus& status)
 
 void RfControls::RenderReceiverSection(rf::ReceiverSettings& receiver)
 {
-	using controls::Popover;
+	using bevel::Popover;
 	const rf::DeviceLimits& limits = _session.Limits();
 
 	Popover::Section("RECEIVER");
@@ -369,7 +367,7 @@ void RfControls::RenderReceiverSection(rf::ReceiverSettings& receiver)
 
 void RfControls::RenderSweepSection(wifi::Band band, rf::SweepResolution& resolution)
 {
-	using controls::Popover;
+	using bevel::Popover;
 	const rf::DeviceLimits& limits = _session.Limits();
 
 	Popover::Section("SWEEP");
@@ -402,7 +400,7 @@ void RfControls::RenderSweepSection(wifi::Band band, rf::SweepResolution& resolu
 
 void RfControls::RenderDisplaySection(rf::BandSettings& settings, RfDisplaySettings& display, float sweepsPerSecond)
 {
-	using controls::Popover;
+	using bevel::Popover;
 
 	Popover::Section("DISPLAY");
 

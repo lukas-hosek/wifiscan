@@ -7,7 +7,8 @@ namespace gui::theme
 {
 
 // The GUI's dark-navy palette. It started as RGB equivalents of tui::theme::UiColor (src/tui/Theme.hpp) and has
-// since been tuned for the GUI, so the two are no longer kept identical.
+// since been tuned for the GUI, so the two are no longer kept identical. The bevelled controls take their colours from
+// imgui-bevel's palette (bevel::GetStyle().colors), whose default theme, Navy, was made from this one.
 enum class UiColor
 {
 	AppBackground,
@@ -49,35 +50,7 @@ enum class UiColor
 	// The part of a band above the SDR's rated range: faint hatch lines and the edge where it starts
 	RfLimitHatch,
 	RfLimitEdge,
-	// Popover windows such as the HackRF settings
-	PopoverBg,
-	// Bevelled controls, lit from the top left. A well (trough, slider, combo, checkbox) is sunk into the surface: its
-	// shadow edge is top/left, its highlight bottom/right.
-	WellFill,
-	WellShadow,
-	WellHighlight,
-	// A key (segment, icon toggle, push button) is raised: highlight top/left, shadow bottom/right. Held or latched on,
-	// it sinks into the well and its edges swap.
-	KeyFace,
-	KeyFaceHover,
-	KeyFaceHeld,
-	KeyFaceOn,
-	KeyFaceOnHover,
-	KeyHighlight,
-	KeyHighlightHover,
-	KeyShadow,
-	// The bottom/right edge of a key latched on
-	KeyOnHighlight,
-	// The darkest line: a standalone key's ring, a held key's top/left, frame borders and the dark half of a rule
-	Outline,
-	// Labels of keys latched on, and check marks
-	AccentText,
-	AccentTextHover,
-	// The slider grab's bottom/right edge; its top/left is AccentTextHover
-	GrabShadow,
-	SliderTick,
-	// The popover's inner top/left edge
-	PopoverHighlight,
+	// ImGui's scrollbar grab
 	ScrollbarGrab,
 	ScrollbarGrabHover,
 };

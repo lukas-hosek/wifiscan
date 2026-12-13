@@ -3,10 +3,10 @@
 #pragma once
 #include "LanesView.hpp"
 #include "SpectrumView.hpp"
-#include "controls/SegmentedControl.hpp"
 #include "wifi/ChannelPlan.hpp"
 #include "wifi/Network.hpp"
 #include <cstdint>
+#include <imgui_bevel/SegmentedControl.hpp>
 #include <span>
 #include <string>
 #include <vector>
@@ -84,8 +84,8 @@ private:
 	// so only changes from elsewhere are followed.
 	std::string _lastSeenSelection;
 
-	controls::SegmentedControl _bandToggle{"band", BandLabels()};
-	controls::SegmentedControl _modeToggle{"mode", ModeLabels()};
+	bevel::SegmentedControl _bandToggle{"band", BandLabels()};
+	bevel::SegmentedControl _modeToggle{"mode", ModeLabels()};
 
 	SpectrumView _spectrumView;
 	LanesView _lanesView;

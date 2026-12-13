@@ -3,10 +3,10 @@
 #include "SpectrumPanel.hpp"
 #include "Fonts.hpp"
 #include "ImGuiExtras.hpp"
-#include "controls/SegmentedControl.hpp"
 #include <algorithm>
 #include <array>
 #include <imgui.h>
+#include <imgui_bevel/SegmentedControl.hpp>
 #include <optional>
 
 namespace gui
@@ -126,7 +126,7 @@ void SpectrumPanel::RenderToolbar()
 	{
 		// The device status is centred in the space between the band toggle and the right group.
 		ImVec2 lineStart = ImGui::GetCursorScreenPos();
-		float height = controls::SegmentedControl::Height();
+		float height = bevel::SegmentedControl::Height();
 		_rfControls.RenderStatus(
 			ImVec2(lineStart.x + gap, lineStart.y), ImVec2(lineStart.x + freeWidth - gap, lineStart.y + height));
 		ImGui::SetCursorPosX(ImGui::GetCursorPosX() + freeWidth);

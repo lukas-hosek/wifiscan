@@ -88,5 +88,7 @@ sudo ./build/wifiscan
 
 MIT — see [LICENSE](LICENSE).
 
-The GUI embeds [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) (Regular, SemiBold, Italic), licensed under the SIL Open Font License 1.1 — see [third_party/fonts/JetBrainsMono/OFL.txt](third_party/fonts/JetBrainsMono/OFL.txt).
+The GUI's bevelled controls come from [imgui-bevel](https://github.com/lukas-hosek/imgui-bevel) (MIT), kept in [third_party/imgui-bevel](third_party/imgui-bevel) and developed here.
+
+The GUI embeds [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono), licensed under the SIL Open Font License 1.1: Regular and SemiBold come with imgui-bevel, and Italic is in [third_party/fonts/JetBrainsMono](third_party/fonts/JetBrainsMono/OFL.txt).
 

@@ -3,7 +3,6 @@
 #include "App.hpp"
 #include "Fonts.hpp"
 #include "Theme.hpp"
-#include "controls/EtchedPanel.hpp"
 #include "utils/StopTokenSleep.hpp"
 #include <GLFW/glfw3.h>
 #include <chrono>
@@ -13,6 +12,7 @@
 #include <ctime>
 #include <fmt/format.h>
 #include <imgui.h>
+#include <imgui_bevel/EtchedPanel.hpp>
 #include <imgui_impl_glfw.h>
 #include <imgui_impl_opengl3.h>
 
@@ -250,13 +250,13 @@ void App::RenderFrame()
 		std::string selectionBefore = _selectedBssid;
 
 		{
-			controls::EtchedPanel pane("spectrum", ImVec2(0, spectrumH));
+			bevel::EtchedPanel pane("spectrum", ImVec2(0, spectrumH));
 			_spectrumPanel.Render(networks, _selectedBssid);
 		}
 		{
 			// Negative height = fill what is left minus the status reserve, so rounding can't push the status bar
 			// out.
-			controls::EtchedPanel pane("table", ImVec2(0, -statusReserve));
+			bevel::EtchedPanel pane("table", ImVec2(0, -statusReserve));
 			_networkTablePanel.Render(networks, _selectedBssid);
 		}
 

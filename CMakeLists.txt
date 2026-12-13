@@ -82,39 +82,24 @@ if(WIFISCAN_ENABLE_GUI)
 		third_party/imgui/backends
 	)
 	target_link_libraries(imgui PUBLIC PkgConfig::GLFW OpenGL::GL)
-	# ImVec2/ImVec4 arithmetic operators, for the custom controls
+	# ImVec2/ImVec4 arithmetic operators, for the views that draw their own geometry
 	target_compile_definitions(imgui PUBLIC IMGUI_DEFINE_MATH_OPERATORS)
 
-	# JetBrains Mono is compiled into the binary so the GUI needs no font files at runtime.
-	set(WIFISCAN_FONT_DIR ${CMAKE_SOURCE_DIR}/third_party/fonts/JetBrainsMono)
-	set(WIFISCAN_EMBEDDED_FONTS_CPP ${CMAKE_BINARY_DIR}/generated/EmbeddedFonts.cpp)
-	add_custom_command(
-		OUTPUT ${WIFISCAN_EMBEDDED_FONTS_CPP}
-		COMMAND ${CMAKE_COMMAND} -DFONT_DIR=${WIFISCAN_FONT_DIR} -DOUTPUT=${WIFISCAN_EMBEDDED_FONTS_CPP}
-			-P ${CMAKE_SOURCE_DIR}/cmake/EmbedFonts.cmake
-		DEPENDS
-			${WIFISCAN_FONT_DIR}/JetBrainsMono-Regular.ttf
-			${WIFISCAN_FONT_DIR}/JetBrainsMono-SemiBold.ttf
-			${WIFISCAN_FONT_DIR}/JetBrainsMono-Italic.ttf
-			${CMAKE_SOURCE_DIR}/cmake/EmbedFonts.cmake
-		COMMENT "Embedding JetBrains Mono fonts"
-		VERBATIM
+	# The bevelled controls (git subtree, developed here). They build against the imgui target above.
+	add_subdirectory(third_party/imgui-bevel)
+
+	# imgui-bevel brings JetBrains Mono Regular and SemiBold; the Italic, used only here, is compiled in the same
+	# way, so the GUI needs no font files at runtime.
+	imgui_bevel_embed_fonts(wifiscan
+		NAMESPACE gui::fonts
+		HEADER gui/EmbeddedFonts.hpp
+		FONTS JetBrainsMonoItalicTtf=third_party/fonts/JetBrainsMono/JetBrainsMono-Italic.ttf
 	)
 
 	target_sources(wifiscan PRIVATE
 		src/gui/Theme.cpp
 		src/gui/Fonts.cpp
-		${WIFISCAN_EMBEDDED_FONTS_CPP}
 		src/gui/ImGuiExtras.cpp
-		src/gui/controls/Bevel.cpp
-		src/gui/controls/KeyGroup.cpp
-		src/gui/controls/SegmentedControl.cpp
-		src/gui/controls/PushButton.cpp
-		src/gui/controls/Checkbox.cpp
-		src/gui/controls/StopSlider.cpp
-		src/gui/controls/ComboBox.cpp
-		src/gui/controls/Popover.cpp
-		src/gui/controls/EtchedPanel.cpp
 		src/gui/StatusBarPanel.cpp
 		src/gui/NetworkTablePanel.cpp
 		src/gui/BandAxis.cpp
@@ -126,7 +111,7 @@ if(WIFISCAN_ENABLE_GUI)
 		src/gui/SpectrumPanel.cpp
 		src/gui/App.cpp
 	)
-	target_link_libraries(wifiscan PRIVATE imgui)
+	target_link_libraries(wifiscan PRIVATE imgui imgui_bevel)
 	target_compile_definitions(wifiscan PRIVATE WIFISCAN_GUI)
 endif()
 

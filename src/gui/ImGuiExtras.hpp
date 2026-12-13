@@ -2,15 +2,16 @@
 // wifiscan - copyright (c) 2026 Lukas Hosek
 #pragma once
 #include <imgui.h>
+#include <imgui_bevel/Style.hpp>
 
 namespace gui
 {
 
-// Helpers shared across the GUI panels. The interactive controls (keys, sliders, combo boxes, popovers) are in
-// controls/.
+// Helpers shared across the GUI panels. The interactive controls (keys, sliders, combo boxes, popovers) come from
+// imgui-bevel (third_party/imgui-bevel).
 
 // The desktop content scale (style.FontScaleDpi, never 0). Multiply the design's 1x px constants by it.
-[[nodiscard]] float DpiScale();
+using bevel::DpiScale;
 
 // Draws a small rounded label with its top-left corner at topLeft, its text at fontSize (unscaled px). Draw-list
 // only: it is not an ImGui item and doesn't move the cursor. Pass a transparent fill or border to leave that part out.

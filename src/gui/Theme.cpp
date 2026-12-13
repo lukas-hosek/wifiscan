@@ -68,44 +68,6 @@ ImU32 Color(UiColor element)
 		return IM_COL32(255, 255, 255, 11);
 	case UiColor::RfLimitEdge:
 		return IM_COL32(155, 168, 185, 115);
-	case UiColor::PopoverBg:
-		return IM_COL32(23, 27, 38, 255);
-	case UiColor::WellFill:
-		return IM_COL32(12, 15, 21, 255);
-	case UiColor::WellShadow:
-		return IM_COL32(0, 0, 0, 255);
-	case UiColor::WellHighlight:
-		return IM_COL32(42, 48, 66, 255);
-	case UiColor::KeyFace:
-		return IM_COL32(39, 44, 60, 255);
-	case UiColor::KeyFaceHover:
-		return IM_COL32(47, 53, 73, 255);
-	case UiColor::KeyFaceHeld:
-		return IM_COL32(26, 30, 41, 255);
-	case UiColor::KeyFaceOn:
-		return IM_COL32(20, 24, 34, 255);
-	case UiColor::KeyFaceOnHover:
-		return IM_COL32(24, 29, 40, 255);
-	case UiColor::KeyHighlight:
-		return IM_COL32(70, 79, 106, 255);
-	case UiColor::KeyHighlightHover:
-		return IM_COL32(83, 93, 123, 255);
-	case UiColor::KeyShadow:
-		return IM_COL32(18, 21, 29, 255);
-	case UiColor::KeyOnHighlight:
-		return IM_COL32(44, 51, 70, 255);
-	case UiColor::Outline:
-		return IM_COL32(5, 6, 10, 255);
-	case UiColor::AccentText:
-		return IM_COL32(96, 165, 250, 255);
-	case UiColor::AccentTextHover:
-		return IM_COL32(147, 197, 253, 255);
-	case UiColor::GrabShadow:
-		return IM_COL32(30, 79, 168, 255);
-	case UiColor::SliderTick:
-		return IM_COL32(75, 82, 102, 255);
-	case UiColor::PopoverHighlight:
-		return IM_COL32(58, 66, 88, 255);
 	case UiColor::ScrollbarGrab:
 		return IM_COL32(58, 65, 86, 255);
 	case UiColor::ScrollbarGrabHover:

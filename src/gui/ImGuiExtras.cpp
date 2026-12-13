@@ -7,12 +7,6 @@
 namespace gui
 {
 
-float DpiScale()
-{
-	float scale = ImGui::GetStyle().FontScaleDpi;
-	return scale > 0.0f ? scale : 1.0f;
-}
-
 ImVec2 PillSize(const char* text, float fontSize)
 {
 	fonts::ScopedFont font(fonts::FontStyle::Regular, fontSize);
