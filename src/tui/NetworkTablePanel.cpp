@@ -25,9 +25,7 @@ namespace
 ftxui::Element RenderSsid(const wifi::Network& net)
 {
 	using namespace ftxui;
-	std::string ssid = net._ssid.empty() ? "???" : net._ssid;
-	if (ssid.empty())
-		ssid = "???";
+	std::string ssid(net.DisplaySsid());
 	if (net._connected)
 	{
 		return hbox({

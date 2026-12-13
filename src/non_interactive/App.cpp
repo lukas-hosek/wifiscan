@@ -40,7 +40,7 @@ constexpr const char* kSeparator = " | ";
 
 std::string FormatSsidCell(const wifi::Network& net)
 {
-	std::string ssid = net._ssid.empty() ? "???" : net._ssid;
+	std::string ssid(net.DisplaySsid());
 	std::string prefix = net._connected ? "* " : "  ";
 	return prefix + utils::PadRight(ssid, 26);
 }

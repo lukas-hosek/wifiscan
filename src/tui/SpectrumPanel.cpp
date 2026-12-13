@@ -86,9 +86,7 @@ ftxui::Element BuildLabelsBlock(const std::vector<const wifi::Network*>& sortedN
 	{
 		if (shown >= kMaxLabels)
 			break;
-		std::string label = net->_ssid.empty() ? "???" : net->_ssid;
-		if (label.empty())
-			label = "???";
+		std::string label(net->DisplaySsid());
 		if (label.size() > static_cast<size_t>(kColWidth))
 			label.resize(kColWidth);
 		rows.push_back(text(label) | color(theme::SignalColor(net->_signalDbm)) | hcenter);

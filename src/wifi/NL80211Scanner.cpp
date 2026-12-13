@@ -128,11 +128,10 @@ ParsedIes ScanIes(const uint8_t* ieData, int ieLength, std::string& ssidOut)
 		switch (elementType)
 		{
 		case ie::SSID:
-			if (elementLength == 0)
-				ssidOut = "<hidden>";
-			else
-				ssidOut =
-					utils::SanitizeForTerminal(std::string_view(reinterpret_cast<const char*>(payload), elementLength));
+			// A hidden AP sends an empty SSID or one of NUL bytes. Both sanitize to "", which the frontends show as
+			// hidden (Network::DisplaySsid).
+			ssidOut =
+				utils::SanitizeForTerminal(std::string_view(reinterpret_cast<const char*>(payload), elementLength));
 			break;
 
 		case ie::BSS_LOAD:
