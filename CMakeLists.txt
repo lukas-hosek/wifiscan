@@ -88,14 +88,6 @@ if(WIFISCAN_ENABLE_GUI)
 	# The bevelled controls (git subtree, developed here). They build against the imgui target above.
 	add_subdirectory(third_party/imgui-bevel)
 
-	# imgui-bevel brings JetBrains Mono Regular and SemiBold; the Italic, used only here, is compiled in the same
-	# way, so the GUI needs no font files at runtime.
-	imgui_bevel_embed_fonts(wifiscan
-		NAMESPACE gui::fonts
-		HEADER gui/EmbeddedFonts.hpp
-		FONTS JetBrainsMonoItalicTtf=third_party/fonts/JetBrainsMono/JetBrainsMono-Italic.ttf
-	)
-
 	target_sources(wifiscan PRIVATE
 		src/gui/Theme.cpp
 		src/gui/Fonts.cpp

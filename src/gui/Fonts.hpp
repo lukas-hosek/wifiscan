@@ -25,9 +25,8 @@ constexpr float kCaptionSize = 11.0f;
 // the rest: these are read the most, and their rows have the room.
 constexpr float kLargeSize = 15.0f;
 
-// Registers JetBrains Mono with the ImGui font atlas: Regular and SemiBold from imgui-bevel, which the bevelled
-// controls use too, and the embedded Italic. Regular becomes the default font. Call once, right after
-// ImGui::CreateContext().
+// Registers imgui-bevel's JetBrains Mono (Regular, SemiBold and Italic) with the ImGui font atlas. The bevelled
+// controls use the same faces. Regular becomes the default font. Call once, right after ImGui::CreateContext().
 void Load();
 
 [[nodiscard]] ImFont* Get(FontStyle style);
