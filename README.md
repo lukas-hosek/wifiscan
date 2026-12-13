@@ -3,11 +3,13 @@
 A small Linux ImGui & terminal app that scans for nearby WiFi networks and displays them in a spectrum & list view.
 Optional  [HackRF](https://greatscottgadgets.com/hackrf/) support for real-time spectrum view.
 
-<img width="1877" height="1380" alt="image" src="https://github.com/user-attachments/assets/8a6f2d9c-b03a-49cd-834e-b97f67bfd334" />
+<img src="docs/spectrum.png" alt="The GUI's Spectrum view: the access points on 2.4 GHz above the network list">
 
-<img width="1877" height="1380" alt="image" src="https://github.com/user-attachments/assets/3bda94be-0958-44bf-8dd7-57d9a179ffe0" />
+<img src="docs/spectrum-rf.png" alt="The GUI's Spectrum+RF mode on 5 GHz: the HackRF's persistence heat map behind the access points, with the settings popover open">
 
-<img width="1526" height="1147" alt="image" src="https://github.com/user-attachments/assets/710910a8-1fd1-4710-b3ca-f9d9f962ee9b" />
+<img src="docs/lanes.png" alt="The GUI's Lanes view: each access point as a bar across its channels, stacked in lanes under the per-channel AP counts">
+
+<img src="docs/tui.png" alt="The terminal UI: the access points as bars above the network list">
 
 
 ## How to use:
