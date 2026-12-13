@@ -4,6 +4,7 @@
 #include "wifi/ChannelPlan.hpp"
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <string>
 
@@ -63,6 +64,19 @@ struct DeviceInfo
 	std::string firmwareVersion;
 	// The last 8 hex digits of the serial number, enough to tell two devices apart
 	std::string serialSuffix;
+};
+
+// Cumulative counts of a running sweep's data stream, from its start. The caller turns them into rates.
+struct StreamCounters
+{
+	// Sample blocks that arrived, and blocks of the sweep pattern that never did
+	uint64_t blocksReceived{0};
+	uint64_t blocksDropped{0};
+	// CPU time of the thread that decodes the stream (FFTs and persistence), for its load
+	uint64_t streamThreadCpuNs{0};
+	// Times the device's sample buffer overflowed because the host didn't drain it in time; nullopt when the
+	// firmware can't report it
+	std::optional<uint32_t> deviceShortfalls;
 };
 
 // What a device can do. The settings dialog builds its controls from these instead of hard-coding one device's

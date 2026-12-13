@@ -9,6 +9,7 @@
 #include <fmt/format.h>
 #include <numbers>
 #include <span>
+#include <thread>
 #include <vector>
 
 namespace gui
@@ -25,6 +26,10 @@ constexpr const char* kPopoverId = "##rfsettings";
 constexpr float kStatusDotRadius = 3.0f;
 constexpr float kStatusDotGap = 6.0f;
 constexpr float kPopoverWidth = 372.0f;
+constexpr float kStatsGap = 14.0f;
+
+// How long "dropped" stays highlighted after the count grew
+constexpr auto kDropHighlight = std::chrono::seconds(3);
 
 // History slider range, snapped to whole steps
 constexpr int kHistoryMinSweeps = 50;
@@ -95,8 +100,15 @@ std::string RfControls::StatusText(const rf::SessionStatus& status)
 	return _boardName;
 }
 
+std::string RfControls::ProcessLoadText() const
+{
+	std::optional<double> cpuNsPerSecond = _processCpu.PerSecond();
+	return cpuNsPerSecond ? fmt::format("{:.0f}%", utils::CpuLoadPercent(*cpuNsPerSecond)) : std::string("–");
+}
+
 void RfControls::RenderStatus(ImVec2 min, ImVec2 max)
 {
+	_processCpu.Update(utils::ProcessCpuTimeNs());
 	if (max.x <= min.x)
 		return;
 	rf::SessionStatus status = _session.GetStatus();
@@ -107,20 +119,95 @@ void RfControls::RenderStatus(ImVec2 min, ImVec2 max)
 	ImVec2 textSize = ImGui::CalcTextSize(text.c_str());
 	float dotRadius = kStatusDotRadius * scale;
 	float totalWidth = 2.0f * dotRadius + kStatusDotGap * scale + textSize.x;
+
+	// The stats follow the name and are centred with it as one group
+	std::string cpuText;
+	std::string dropText;
+	bool recentDrop = false;
+	if (status.stream)
+	{
+		cpuText = fmt::format("CPU {} · ", ProcessLoadText());
+		dropText = fmt::format("{} dropped", status.stream->blocksDropped);
+		recentDrop = status.stream->lastDropTime &&
+			std::chrono::steady_clock::now() - *status.stream->lastDropTime < kDropHighlight;
+		totalWidth += kStatsGap * scale + ImGui::CalcTextSize(cpuText.c_str()).x +
+			ImGui::CalcTextSize(dropText.c_str()).x;
+	}
+
 	float left = std::max(min.x, (min.x + max.x - totalWidth) * 0.5f);
 	float centreY = (min.y + max.y) * 0.5f;
+	float textTop = centreY - textSize.y * 0.5f;
 
 	ImDrawList* draw = ImGui::GetWindowDrawList();
 	draw->PushClipRect(min, max, true);
 	draw->AddCircleFilled(ImVec2(left + dotRadius, centreY), dotRadius, StateColor(status.state));
 	UiColor textColor = status.state == rf::DeviceState::Error ? UiColor::Warning : UiColor::DataValue;
-	draw->AddText(ImVec2(left + 2.0f * dotRadius + kStatusDotGap * scale, centreY - textSize.y * 0.5f),
-		theme::Color(textColor), text.c_str());
+	float textLeft = left + 2.0f * dotRadius + kStatusDotGap * scale;
+	draw->AddText(ImVec2(textLeft, textTop), theme::Color(textColor), text.c_str());
+	if (status.stream)
+	{
+		float statsLeft = textLeft + textSize.x + kStatsGap * scale;
+		draw->AddText(ImVec2(statsLeft, textTop), theme::Color(UiColor::Muted), cpuText.c_str());
+		statsLeft += ImGui::CalcTextSize(cpuText.c_str()).x;
+		draw->AddText(ImVec2(statsLeft, textTop), theme::Color(recentDrop ? UiColor::Warning : UiColor::Muted),
+			dropText.c_str());
+	}
 	draw->PopClipRect();
 
+	if (!ImGui::IsMouseHoveringRect(min, max) || !ImGui::IsWindowHovered())
+		return;
 	// An error may be cut off in a narrow window; the tooltip has all of it
-	if (status.state == rf::DeviceState::Error && ImGui::IsMouseHoveringRect(min, max) && ImGui::IsWindowHovered())
+	if (status.state == rf::DeviceState::Error)
 		ImGui::SetTooltip("%s", text.c_str());
+	else if (status.stream)
+		RenderStatsTooltip(*status.stream);
+}
+
+void RfControls::RenderStatsTooltip(const rf::StreamStats& stream) const
+{
+	auto rate = [](std::optional<double> perSecond, const char* unit)
+	{
+		return perSecond ? fmt::format("{:.0f} {}", *perSecond, unit) : std::string("–");
+	};
+	auto load = [](std::optional<double> percent)
+	{
+		return percent ? fmt::format("{:.0f}% of a core", *percent) : std::string("–");
+	};
+
+	std::optional<double> processLoad;
+	if (std::optional<double> cpuNsPerSecond = _processCpu.PerSecond())
+		processLoad = utils::CpuLoadPercent(*cpuNsPerSecond);
+	float sweepsPerSecond = _session.SweepsPerSecond();
+
+	const std::array<std::array<std::string, 2>, 6> rows{{
+		{"Process CPU", fmt::format("{} ({} cores)", load(processLoad), std::thread::hardware_concurrency())},
+		{"Stream thread", load(stream.streamThreadLoadPercent)},
+		{"Blocks received", rate(stream.blocksPerSecond, "/s")},
+		{"Blocks dropped", fmt::format("{} of {}", stream.blocksDropped, stream.blocksReceived + stream.blocksDropped)},
+		{"Device overruns", stream.deviceShortfalls ? fmt::format("{}", *stream.deviceShortfalls) : "n/a (firmware)"},
+		{"Sweeps", sweepsPerSecond > 0.0f ? fmt::format("{:.1f} /s", sweepsPerSecond) : std::string("–")},
+	}};
+
+	ImGui::BeginTooltip();
+	if (ImGui::BeginTable("##streamstats", 2))
+	{
+		for (const auto& [label, value] : rows)
+		{
+			ImGui::TableNextRow();
+			ImGui::TableNextColumn();
+			ImGui::PushStyleColor(ImGuiCol_Text, theme::Color(UiColor::Muted));
+			ImGui::TextUnformatted(label.c_str());
+			ImGui::PopStyleColor();
+			ImGui::TableNextColumn();
+			ImGui::TextUnformatted(value.c_str());
+		}
+		ImGui::EndTable();
+	}
+	ImGui::PushStyleColor(ImGuiCol_Text, theme::Color(UiColor::Muted));
+	ImGui::TextUnformatted("Counts since the sweep started. The stream thread runs the FFTs;\n"
+						   "near 100% it can't keep up and blocks are dropped.");
+	ImGui::PopStyleColor();
+	ImGui::EndTooltip();
 }
 
 void RfControls::DrawRunIcon(ImDrawList* draw, ImVec2 centre, ImU32 color)

@@ -3,7 +3,9 @@
 #pragma once
 #include "ISpectrumScanner.hpp"
 #include "PersistenceHistogram.hpp"
+#include "utils/RateMeter.hpp"
 #include <array>
+#include <chrono>
 #include <condition_variable>
 #include <functional>
 #include <mutex>
@@ -27,12 +29,28 @@ enum class DeviceState
 	Error,
 };
 
+// How the running sweep's data stream keeps up, since it started. The rates are nullopt until measured.
+struct StreamStats
+{
+	// Load of the thread that decodes the stream, in % of one core. Near 100 it can't keep up and data is lost.
+	std::optional<double> streamThreadLoadPercent;
+	std::optional<double> blocksPerSecond;
+	uint64_t blocksReceived{0};
+	uint64_t blocksDropped{0};
+	// nullopt when the firmware can't report them
+	std::optional<uint32_t> deviceShortfalls;
+	// When blocksDropped last grew
+	std::optional<std::chrono::steady_clock::time_point> lastDropTime;
+};
+
 struct SessionStatus
 {
 	DeviceState state{DeviceState::NoDevice};
 	// Known while the device is open
 	std::optional<DeviceInfo> device;
 	std::string lastError;
+	// Set while sweeping
+	std::optional<StreamStats> stream;
 };
 
 // Drives an ISpectrumScanner for the Spectrum+RF mode. The render thread only states what it wants (mode shown,
@@ -111,6 +129,8 @@ private:
 	// One pass bringing the device in line with the desired state
 	void Reconcile(const DesiredState& desired);
 	void StopAndClose();
+	// Polls the scanner's stream counters into _streamStats
+	void UpdateStreamStats();
 	void Publish(DeviceState state, std::string lastError = {});
 
 	ISpectrumScanner& _scanner;
@@ -128,6 +148,9 @@ private:
 	// The desired-state revision whose sweep failed to start. It isn't retried on every poll, because a cause like
 	// old firmware would fail the same way each time.
 	std::optional<uint64_t> _failedStartRevision;
+	StreamStats _streamStats;
+	utils::RateMeter _streamCpuRate;
+	utils::RateMeter _blockRate;
 
 	// Declared last so it is destroyed first: it stops and joins before the state it uses is torn down.
 	std::jthread _controlThread;

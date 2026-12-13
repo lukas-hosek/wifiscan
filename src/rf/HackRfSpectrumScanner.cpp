@@ -3,6 +3,7 @@
 #include "HackRfSpectrumScanner.hpp"
 #include <algorithm>
 #include <array>
+#include <ctime>
 #include <fmt/format.h>
 #include <libhackrf/hackrf.h>
 
@@ -23,6 +24,8 @@ constexpr uint32_t kSweepOffsetHz = 7'500'000;
 // hackrf_start_rx_sweep refuses firmware below this USB API version, and older firmware's sweep doesn't work with
 // this libhackrf either, so it is checked up front for a clearer message.
 constexpr uint16_t kMinSweepUsbApi = 0x0104;
+// hackrf_get_m0_state, which reports buffer shortfalls, needs this USB API version
+constexpr uint16_t kMinM0StateUsbApi = 0x0106;
 
 // The MAX2837's baseband filter settings, as libhackrf lists them
 constexpr std::array<uint32_t, 16> kBasebandFiltersHz{1'750'000, 2'500'000, 3'500'000, 5'000'000, 5'500'000, 6'000'000,
@@ -58,6 +61,13 @@ constexpr DeviceLimits kHackRfLimits{
 
 // Snaps a gain to the device's step and range, as the LNA and VGA only take multiples of their step
 int SnapGain(int gainDb, int maxDb, int stepDb) { return std::clamp(gainDb, 0, maxDb) / stepDb * stepDb; }
+
+uint64_t CurrentThreadCpuNs()
+{
+	timespec time{};
+	clock_gettime(CLOCK_THREAD_CPUTIME_ID, &time);
+	return static_cast<uint64_t>(time.tv_sec) * 1'000'000'000u + static_cast<uint64_t>(time.tv_nsec);
+}
 
 } // namespace
 
@@ -198,7 +208,10 @@ bool HackRfSpectrumScanner::StartSweep(const SweepSettings& sweep, const Receive
 		std::lock_guard lock(_streamMutex);
 		_assembler = std::make_unique<SweepAssembler>(sweep, kSampleRateHz);
 		_sink = &sink;
+		_sweepStartCpuNs.reset();
+		_sweepCpuNs = 0;
 	}
+	_sweepStartShortfalls = ReadShortfalls();
 
 	// The C callback can't name hackrf_transfer in the header (it is a typedef of an anonymous struct), so the
 	// trampoline lives here; rx_ctx is this instance.
@@ -240,8 +253,39 @@ int HackRfSpectrumScanner::ProcessTransfer(std::span<const uint8_t> transfer)
 	// A transfer can still arrive while StopSweep is shutting the stream down
 	if (_sink == nullptr || _assembler == nullptr)
 		return 0;
+	// libusb's event thread runs the callbacks; its CPU time before the sweep's first transfer isn't the sweep's
+	if (!_sweepStartCpuNs)
+		_sweepStartCpuNs = CurrentThreadCpuNs();
 	_assembler->Feed(transfer, *_sink);
+	_sweepCpuNs = CurrentThreadCpuNs() - *_sweepStartCpuNs;
 	return 0;
+}
+
+std::optional<uint32_t> HackRfSpectrumScanner::ReadShortfalls()
+{
+	if (_device == nullptr || _usbApiVersion < kMinM0StateUsbApi)
+		return std::nullopt;
+	hackrf_m0_state state{};
+	if (hackrf_get_m0_state(_device, &state) != HACKRF_SUCCESS)
+		return std::nullopt;
+	return state.num_shortfalls;
+}
+
+StreamCounters HackRfSpectrumScanner::GetStreamCounters()
+{
+	StreamCounters counters;
+	{
+		std::lock_guard lock(_streamMutex);
+		if (_assembler == nullptr)
+			return counters;
+		counters.blocksReceived = _assembler->BlocksReceived();
+		counters.blocksDropped = _assembler->BlocksDropped();
+		counters.streamThreadCpuNs = _sweepCpuNs;
+	}
+	std::optional<uint32_t> shortfalls = ReadShortfalls();
+	if (shortfalls && _sweepStartShortfalls)
+		counters.deviceShortfalls = *shortfalls - *_sweepStartShortfalls;
+	return counters;
 }
 
 } // namespace rf

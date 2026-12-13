@@ -19,6 +19,8 @@ constexpr size_t kHeaderBytes = 10;
 constexpr size_t kBytesPerSample = 2;
 // Floor for log10, far below anything an 8-bit receiver can report
 constexpr float kMinLinearPower = 1e-20f;
+// Interleaved sweep mode captures every step at two tunings
+constexpr uint64_t kTuningsPerStep = 2;
 
 float ToDbfs(float linearPower) { return 10.0f * std::log10(std::max(linearPower, kMinLinearPower)); }
 
@@ -32,7 +34,11 @@ SweepAssembler::SweepAssembler(const SweepSettings& settings, uint32_t sampleRat
 	  // N is an odd multiple of 4: the outermost kept bin then ends right on the step edge.
 	  _keptHalfWidth((3 * static_cast<std::ptrdiff_t>(settings.resolution.fftSize) - 4) / 8),
 	  // The DC spike and its window leakage. The coarsest FFT can only spare the centre bin.
-	  _dcHalfWidth(std::min<std::ptrdiff_t>(1, settings.resolution.fftSize / 4 - 1))
+	  _dcHalfWidth(std::min<std::ptrdiff_t>(1, settings.resolution.fftSize / 4 - 1)),
+	  _blocksPerTuning(static_cast<uint64_t>(settings.resolution.blocksPerStep)),
+	  // Every step is one sample rate wide
+	  _tuningsPerPass(kTuningsPerStep * (settings.rangeMhz.highMhz - settings.rangeMhz.lowMhz) * kHzPerMhz /
+		  sampleRateHz)
 {
 	// The centre column and the kept span are only exact for odd multiples of 4, the FFT sizes hackrf_sweep allows:
 	// only then do the FFT bins line up with the grid, which starts on a step edge.
@@ -64,12 +70,14 @@ void SweepAssembler::Feed(std::span<const uint8_t> transfer, ISweepSink& sink)
 		std::optional<uint64_t> frequency = HeaderFrequencyOf(block);
 		if (!frequency)
 			continue;
+		++_blocksReceived;
 
 		// A new frequency starts a new tuning step. Consecutive blocks of one step (a longer dwell) carry the same
 		// frequency, so testing for a change rather than for the range start, as hackrf_sweep does, keeps a long
 		// dwell from ending the sweep on every block of its first step.
 		if (frequency != _tuningHz)
 		{
+			CountTuningDrops();
 			FinishTuning(sink);
 			// Within a pass the tunings only climb, so a lower one means the device wrapped to the range start, even
 			// when USB dropped the blocks of the start itself.
@@ -77,7 +85,10 @@ void SweepAssembler::Feed(std::span<const uint8_t> transfer, ISweepSink& sink)
 			if (passStarts)
 			{
 				if (_sweepStarted)
+				{
+					CountPassDrops();
 					sink.OnSweepFinished();
+				}
 				sink.OnSweepStarted(_grid);
 				_sweepStarted = true;
 			}
@@ -85,8 +96,29 @@ void SweepAssembler::Feed(std::span<const uint8_t> transfer, ISweepSink& sink)
 		}
 
 		if (_sweepStarted)
+		{
+			++_tuningBlocks;
 			CaptureBlock(block);
+		}
 	}
+}
+
+void SweepAssembler::CountTuningDrops()
+{
+	if (_tuningBlocks == 0)
+		return;
+	if (_tuningBlocks < _blocksPerTuning)
+		_blocksDropped += _blocksPerTuning - _tuningBlocks;
+	++_passTunings;
+	_tuningBlocks = 0;
+}
+
+void SweepAssembler::CountPassDrops()
+{
+	// Whole tunings lost to USB leave no trace but a pass that is short of them
+	if (_passTunings < _tuningsPerPass)
+		_blocksDropped += (_tuningsPerPass - _passTunings) * _blocksPerTuning;
+	_passTunings = 0;
 }
 
 void SweepAssembler::CaptureBlock(std::span<const uint8_t> block)

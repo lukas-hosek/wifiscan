@@ -63,6 +63,9 @@ public:
 	// True while a started sweep is still delivering data; false once the device stopped, e.g. after an unplug
 	[[nodiscard]] virtual bool IsStreaming() = 0;
 
+	// The running sweep's counters, all zero when none runs. May query the device.
+	[[nodiscard]] virtual StreamCounters GetStreamCounters() = 0;
+
 	// Human-readable description of the last error, or empty string if none
 	[[nodiscard]] virtual const std::string& GetLastError() const noexcept = 0;
 };

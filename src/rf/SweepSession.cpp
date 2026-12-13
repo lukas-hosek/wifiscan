@@ -22,10 +22,15 @@ constexpr double kDefaultBinWidthHzWide = 2'000'000.0;
 
 constexpr int kDefaultHistorySweeps = 500;
 
+// The stream stats are polled about once per kPollInterval; a shorter window keeps a poll that comes a little early
+// from skipping an update
+constexpr auto kStreamRateWindow = std::chrono::milliseconds(500);
+
 } // namespace
 
 SweepSession::SweepSession(ISpectrumScanner& scanner, std::function<void()> onChange)
-	: _scanner(scanner), _onChange(std::move(onChange)), _persistence(kDefaultHistorySweeps)
+	: _scanner(scanner), _onChange(std::move(onChange)), _persistence(kDefaultHistorySweeps),
+	  _streamCpuRate(kStreamRateWindow), _blockRate(kStreamRateWindow)
 {
 	for (wifi::Band band : wifi::kSupportedBands)
 		_desired.bands[wifi::SupportedBandIndex(band)] = DefaultBandSettings(band);
@@ -249,6 +254,9 @@ void SweepSession::Reconcile(const DesiredState& desired)
 		}
 		_failedStartRevision.reset();
 		_applied = AppliedState{true, sweep, settings.receiver, settings.historySweeps};
+		_streamStats = StreamStats{};
+		_streamCpuRate.Reset();
+		_blockRate.Reset();
 	}
 	else
 	{
@@ -270,7 +278,25 @@ void SweepSession::Reconcile(const DesiredState& desired)
 			_applied.historySweeps = settings.historySweeps;
 		}
 	}
+	UpdateStreamStats();
 	Publish(DeviceState::Sweeping);
+}
+
+void SweepSession::UpdateStreamStats()
+{
+	StreamCounters counters = _scanner.GetStreamCounters();
+	auto now = std::chrono::steady_clock::now();
+	_streamCpuRate.Update(counters.streamThreadCpuNs, now);
+	_blockRate.Update(counters.blocksReceived, now);
+
+	if (counters.blocksDropped > _streamStats.blocksDropped)
+		_streamStats.lastDropTime = now;
+	if (std::optional<double> cpuNsPerSecond = _streamCpuRate.PerSecond())
+		_streamStats.streamThreadLoadPercent = utils::CpuLoadPercent(*cpuNsPerSecond);
+	_streamStats.blocksPerSecond = _blockRate.PerSecond();
+	_streamStats.blocksReceived = counters.blocksReceived;
+	_streamStats.blocksDropped = counters.blocksDropped;
+	_streamStats.deviceShortfalls = counters.deviceShortfalls;
 }
 
 void SweepSession::StopAndClose()
@@ -287,8 +313,12 @@ void SweepSession::Publish(DeviceState state, std::string lastError)
 		std::lock_guard lock(_mutex);
 		bool deviceChanged = device.has_value() != _status.device.has_value() ||
 			(device && device->serialSuffix != _status.device->serialSuffix);
+		// The stream stats alone don't count as a change: while sweeping, every finished sweep redraws anyway
 		changed = state != _status.state || lastError != _status.lastError || deviceChanged;
-		_status = SessionStatus{state, std::move(device), std::move(lastError)};
+		std::optional<StreamStats> stream;
+		if (state == DeviceState::Sweeping)
+			stream = _streamStats;
+		_status = SessionStatus{state, std::move(device), std::move(lastError), std::move(stream)};
 	}
 	if (changed)
 		_onChange();

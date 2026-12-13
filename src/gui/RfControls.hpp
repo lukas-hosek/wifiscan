@@ -9,6 +9,7 @@
 #include "controls/PushButton.hpp"
 #include "controls/StopSlider.hpp"
 #include "rf/SweepSession.hpp"
+#include "utils/RateMeter.hpp"
 #include <array>
 #include <imgui.h>
 #include <string>
@@ -24,7 +25,8 @@ class RfControls
 public:
 	explicit RfControls(rf::SweepSession& session);
 
-	// Status dot and device name, centred within [min, max] (screen px) of the toolbar line
+	// Status dot and device name, centred within [min, max] (screen px) of the toolbar line. While sweeping it is
+	// followed by the CPU load and dropped blocks, with the details in a tooltip.
 	void RenderStatus(ImVec2 min, ImVec2 max);
 
 	// Width of the trough holding the run toggle and the cog, in the current font
@@ -62,6 +64,9 @@ private:
 	[[nodiscard]] static ImU32 StateColor(rf::DeviceState state);
 	// What the toolbar says about the device
 	[[nodiscard]] std::string StatusText(const rf::SessionStatus& status);
+	// The process's CPU load, rounded, or a dash until measured
+	[[nodiscard]] std::string ProcessLoadText() const;
+	void RenderStatsTooltip(const rf::StreamStats& stream) const;
 
 	rf::SweepSession& _session;
 	std::array<RfDisplaySettings, 3> _display{};
@@ -79,6 +84,9 @@ private:
 	controls::ComboBox _colormap{"colormap"};
 	controls::StopSlider _dbfsOffset{"dbfsoffset"};
 	controls::PushButton _defaults{"Defaults"};
+
+	// The whole process's CPU time, fed every frame
+	utils::RateMeter _processCpu;
 
 	// The device's name as last seen, so the toolbar keeps it while the device is closed
 	std::string _boardName{"HackRF"};

@@ -47,6 +47,7 @@ add_executable(wifiscan
 	src/wifi/NL80211Scanner.cpp
 	src/tui/Theme.cpp
 	src/utils/TextUtil.cpp
+	src/utils/RateMeter.cpp
 	src/tui/SpectrumPanel.cpp
 	src/tui/NetworkTablePanel.cpp
 	src/non_interactive/App.cpp
