@@ -30,6 +30,7 @@ Linux WiFi scanner in C++20. It scans through nl80211 (libnl) and has three fron
 - `src/rf/`: `ISpectrumScanner` interface and `ISweepSink`, `HackRfSpectrumScanner` (libhackrf sweep mode, as `hackrf_sweep` does it), `SweepAssembler` (16 KiB sweep blocks to per-tuning FFT captures on the sweep's bin grid), `Fft` (PocketFFT), `PersistenceHistogram` (hits per bin and dB level from every FFT, over the last N sweeps kept in chunks), `SweepSession`
 - `src/non_interactive/`: one scan, then prints the list and exits
 - `src/utils/TextUtil`
+- `docs/`: the README screenshots, `spectrum.png`, `spectrum-rf.png`, `lanes.png` and `tui.png`
 - App pattern: a background `std::jthread` ScanLoop fills a mutex-guarded `_networks` snapshot and the main thread renders it. The jthread member is declared last so it is destroyed first
 - RF threading: the render thread only sets the desired state on `SweepSession` and copies snapshots. The session's control jthread makes every device call (open/close, start/stop, settings) by reconciling that desired state. libhackrf's USB thread feeds `SweepAssembler`, which streams each tuning's FFTs into `PersistenceHistogram`
 
