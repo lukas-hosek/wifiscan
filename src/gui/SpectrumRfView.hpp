@@ -31,6 +31,8 @@ public:
 
 protected:
 	[[nodiscard]] HumpStyle Humps() const override;
+	// The heat map's colormaps show density as brightness against black
+	[[nodiscard]] bool KeepsPlotDark() const override { return true; }
 	void DrawUnderlay(
 		ImDrawList* draw, ImVec2 origin, const FrequencyAxis& axis, const ChartGeometry& geometry) override;
 

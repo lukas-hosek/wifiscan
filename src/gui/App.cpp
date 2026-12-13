@@ -123,28 +123,8 @@ void App::Run()
 	// scrolling.
 	ImGui::StyleColorsDark();
 
-	// Override ImGui chrome colors to match the dark-navy theme.
-	{
-		ImVec4* c = ImGui::GetStyle().Colors;
-		auto tv = [](theme::UiColor u)
-		{
-			return ImGui::ColorConvertU32ToFloat4(theme::Color(u));
-		};
-		c[ImGuiCol_WindowBg] = tv(theme::UiColor::AppBackground);
-		c[ImGuiCol_ChildBg] = tv(theme::UiColor::AppBackground);
-		c[ImGuiCol_TableHeaderBg] = tv(theme::UiColor::AppBackground);
-		c[ImGuiCol_TableRowBg] = tv(theme::UiColor::RowBg);
-		c[ImGuiCol_TableRowBgAlt] = tv(theme::UiColor::SurfaceAlt);
-		c[ImGuiCol_TableBorderLight] = tv(theme::UiColor::Border);
-		c[ImGuiCol_TableBorderStrong] = tv(theme::UiColor::BorderStrong);
-		c[ImGuiCol_Separator] = tv(theme::UiColor::Border);
-		c[ImGuiCol_ScrollbarGrab] = tv(theme::UiColor::ScrollbarGrab);
-		c[ImGuiCol_ScrollbarGrabHovered] = tv(theme::UiColor::ScrollbarGrabHover);
-		c[ImGuiCol_ScrollbarGrabActive] = tv(theme::UiColor::ScrollbarGrabHover);
-		c[ImGuiCol_Header] = tv(theme::UiColor::SelectionBg);
-		c[ImGuiCol_HeaderHovered] = tv(theme::UiColor::SelectionBgHover);
-		c[ImGuiCol_HeaderActive] = tv(theme::UiColor::SelectionBgActive);
-	}
+	// Every start opens in the first theme, Navy; the status bar's picker switches it
+	theme::Apply(0);
 
 	// Apply the desktop scale to widget metrics and fonts. ImGui 1.92's dynamic
 	// font system rerasterizes the embedded fonts at the scaled size. Panels read
@@ -168,8 +148,6 @@ void App::Run()
 	_sweepSession.Start();
 #endif
 
-	ImVec4 clear = ImGui::ColorConvertU32ToFloat4(theme::Color(theme::UiColor::AppBackground));
-
 	while (!glfwWindowShouldClose(_window) && !_quit)
 	{
 		// Idle-efficient: woken by input or by the scan thread's
@@ -187,6 +165,8 @@ void App::Run()
 		int fbHeight = 0;
 		glfwGetFramebufferSize(_window, &fbWidth, &fbHeight);
 		glViewport(0, 0, fbWidth, fbHeight);
+		// Read every frame: the theme can change at any time
+		ImVec4 clear = ImGui::ColorConvertU32ToFloat4(theme::Color(theme::UiColor::AppBackground));
 		glClearColor(clear.x, clear.y, clear.z, clear.w);
 		glClear(GL_COLOR_BUFFER_BIT);
 		ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());

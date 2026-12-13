@@ -48,8 +48,8 @@ private:
 		SettingsKey,
 	};
 
-	static void DrawRunIcon(ImDrawList* draw, ImVec2 centre, ImU32 color);
-	static void DrawCogIcon(ImDrawList* draw, ImVec2 centre, ImU32 color);
+	static void DrawRunIcon(ImDrawList* draw, const ImRect& key, ImU32 color);
+	static void DrawCogIcon(ImDrawList* draw, const ImRect& key, ImU32 color);
 
 	// The popover edits copies of the band's settings and hands them to the session when they changed
 	void RenderPopoverBody(wifi::Band band);

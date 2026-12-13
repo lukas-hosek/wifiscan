@@ -1,14 +1,16 @@
 // SPDX-License-Identifier: MIT
 // wifiscan - copyright (c) 2026 Lukas Hosek
 #pragma once
+#include <cstddef>
 #include <imgui.h>
 
 namespace gui::theme
 {
 
-// The GUI's dark-navy palette. It started as RGB equivalents of tui::theme::UiColor (src/tui/Theme.hpp) and has
-// since been tuned for the GUI, so the two are no longer kept identical. The bevelled controls take their colours from
-// imgui-bevel's palette (bevel::GetStyle().colors), whose default theme, Navy, was made from this one.
+// The GUI's colours by role. They follow the current imgui-bevel theme (bevel::Themes(), picked in the status bar):
+// the neutrals come from its palette, the rest (signal, warning and RF colours) from a set for dark backgrounds or one
+// for light ones, as the theme's isLight says. The dark set started as RGB equivalents of tui::theme::UiColor
+// (src/tui/Theme.hpp) and has since been tuned for the GUI, so the two are no longer kept identical.
 enum class UiColor
 {
 	AppBackground,
@@ -53,7 +55,14 @@ enum class UiColor
 	// ImGui's scrollbar grab
 	ScrollbarGrab,
 	ScrollbarGrabHover,
+	// An AP count on a lit lane slot
+	SlotCountText,
 };
+
+// Switches the GUI to theme themeIndex of bevel::Themes(): the bevelled controls, ImGui's own colours and Color()
+void Apply(size_t themeIndex);
+
+[[nodiscard]] size_t CurrentIndex();
 
 [[nodiscard]] ImU32 Color(UiColor element);
 
@@ -66,5 +75,23 @@ enum class UiColor
 
 // The color with its alpha multiplied by alphaScale (0..1)
 [[nodiscard]] ImU32 WithAlpha(ImU32 color, float alphaScale);
+
+// While it lives, Color() gives the dark Navy colours even when the current theme is light, for a plot that stays
+// dark in every theme (the RF heat map, whose colormaps show density as brightness against black). The bevelled
+// controls are not affected. Active() says whether it changed anything: only under a light theme.
+class ScopedDarkColors
+{
+public:
+	ScopedDarkColors();
+	~ScopedDarkColors();
+	ScopedDarkColors(const ScopedDarkColors&) = delete;
+	ScopedDarkColors& operator=(const ScopedDarkColors&) = delete;
+
+	[[nodiscard]] bool Active() const noexcept { return _active; }
+
+private:
+	bool _active;
+	bool _wasForced;
+};
 
 } // namespace gui::theme

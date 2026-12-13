@@ -55,6 +55,10 @@ protected:
 
 	[[nodiscard]] virtual HumpStyle Humps() const;
 
+	// True keeps the plot (the area above the baseline) dark under a light theme too, on its own dark backdrop and in
+	// the dark colours, for an underlay made for a black background
+	[[nodiscard]] virtual bool KeepsPlotDark() const { return false; }
+
 	// Drawn first, under the grid and the humps. origin is the plot's content origin, as for everything else.
 	virtual void DrawUnderlay(
 		ImDrawList* /*draw*/, ImVec2 /*origin*/, const FrequencyAxis& /*axis*/, const ChartGeometry& /*geometry*/)

@@ -210,17 +210,19 @@ void RfControls::RenderStatsTooltip(const rf::StreamStats& stream) const
 	ImGui::EndTooltip();
 }
 
-void RfControls::DrawRunIcon(ImDrawList* draw, ImVec2 centre, ImU32 color)
+void RfControls::DrawRunIcon(ImDrawList* draw, const ImRect& key, ImU32 color)
 {
 	float scale = DpiScale();
+	ImVec2 centre = key.GetCenter();
 	// Optically centred: a triangle's mass sits left of its bounding box centre
 	draw->AddTriangleFilled(ImVec2(centre.x - 3.5f * scale, centre.y - 4.5f * scale),
 		ImVec2(centre.x + 4.5f * scale, centre.y), ImVec2(centre.x - 3.5f * scale, centre.y + 4.5f * scale), color);
 }
 
-void RfControls::DrawCogIcon(ImDrawList* draw, ImVec2 centre, ImU32 color)
+void RfControls::DrawCogIcon(ImDrawList* draw, const ImRect& key, ImU32 color)
 {
 	float scale = DpiScale();
+	ImVec2 centre = key.GetCenter();
 	constexpr int kTeeth = 8;
 	// A ring with eight square teeth around it
 	draw->AddCircle(centre, 4.4f * scale, color, 0, 2.0f * scale);

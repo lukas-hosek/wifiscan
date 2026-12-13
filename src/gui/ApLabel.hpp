@@ -30,7 +30,8 @@ public:
 private:
 	std::string_view _ssid;
 	std::string _dbm;
-	ImU32 _dbmColor;
+	// The colour is looked up when drawn, so it suits the colours in force then
+	int _signalDbm;
 	float _ssidWidth{0.0f};
 	float _spaceWidth{0.0f};
 	float _textWidth{0.0f};

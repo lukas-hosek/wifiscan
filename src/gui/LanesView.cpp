@@ -255,7 +255,7 @@ void LanesView::DrawCongestionRow(
 		draw->AddRectFilled(cellMin, cellMax, background);
 
 		std::string text = count > 0 ? std::to_string(count) : "\xC2\xB7"; // U+00B7 middle dot
-		ImU32 textColor = count > 0 ? IM_COL32_WHITE : theme::Color(UiColor::Muted);
+		ImU32 textColor = theme::Color(count > 0 ? UiColor::SlotCountText : UiColor::Muted);
 		ImVec2 textSize = ImGui::CalcTextSize(text.c_str());
 		draw->AddText(
 			ImVec2(cellMin.x + (axis.channelStepWidth - textSize.x) * 0.5f, top + (height - textSize.y) * 0.5f),

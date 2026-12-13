@@ -5,6 +5,7 @@
 #include "ImGuiExtras.hpp"
 #include "Theme.hpp"
 #include <algorithm>
+#include <optional>
 #include <string>
 
 namespace gui
@@ -105,6 +106,18 @@ void SpectrumView::RenderPlot(const wifi::ChannelPlan& plan, std::span<const Ban
 	float scale = DpiScale();
 	ChartGeometry geometry = Geometry(plotHeight);
 
+	// The plot's colours; the channel ticks below the baseline keep the theme's
+	std::optional<theme::ScopedDarkColors> darkColors;
+	if (KeepsPlotDark())
+	{
+		darkColors.emplace();
+		if (darkColors->Active())
+		{
+			draw->AddRectFilled(origin, ImVec2(origin.x + axis.plotWidth, origin.y + geometry.baseline),
+				theme::Color(UiColor::AppBackground));
+		}
+	}
+
 	DrawUnderlay(draw, origin, axis, geometry);
 	DrawGrid(draw, origin, axis.plotWidth, geometry);
 
@@ -143,6 +156,7 @@ void SpectrumView::RenderPlot(const wifi::ChannelPlan& plan, std::span<const Ban
 		DrawLeader(draw, origin, *label, FadeFor(label->ap, focused));
 	for (const PlacedLabel* label : labelOrder)
 		DrawLabelBox(draw, origin, *label, FadeFor(label->ap, focused));
+	darkColors.reset();
 
 	axis.DrawTicks(draw, origin, origin.y + geometry.baseline, kTickRowHeight * scale);
 
